@@ -13,13 +13,11 @@ class MLP(nn.Module):
     def __init__(self):
         super(MLP,self).__init__()
         self.linear = nn.Sequential(
-            linear_block(36072, 2048),
+            linear_block(35830, 2048),
             linear_block(2048, 1024),
             linear_block(1024, 512),
             linear_block(512, 128),
             linear_block(128, 16),
-            nn.AdaptiveAvgPool1d(1),
-            nn.Sigmoid(),
         )
 
         for m in self.modules():

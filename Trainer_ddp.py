@@ -38,6 +38,7 @@ class Train(nn.Module):
         gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
         mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
         ## Dataset & DataLoader
+        self.args = args
         self.batch_size = args.batch_size
         self.world_size = args.world_size
         self.num_workers = args.num_workers
@@ -157,11 +158,12 @@ class Train(nn.Module):
             self.model.train()
             tr_loss, tr_r2 = 0.0,0.0
             batch_iter = tqdm(enumerate(self.tr_dataloader), total=len(self.tr_dataloader))
-            for idx, (x,y) in batch_iter:
+            for idx, (x,smiles_input,y) in batch_iter:
                 ######################
                 self.optimizer.zero_grad(), self.model.zero_grad()
-                x,y = x.to(self.device),y.unsqueeze(1).to(self.device)
-                y_pred = self.model(x)
+                x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
+                pos_num = torch.arange(256).unsqueeze(0).to(self.device)
+                y_pred = self.model(x,smiles_input,pos_num)
                 loss = self.loss_function(y_pred, y)
                 loss += self.mape(y_pred, y)
                 r2 = self.r2_square(y_pred,y)

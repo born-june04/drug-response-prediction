@@ -16,21 +16,49 @@ class Smiles_embedding(nn.Module):
 
 
 class classification_layer(nn.Module):
-	def __init__(self, feature_dim, hidden, n_classes):
+	def __init__(self, feature_dim, n_classes):
 		super().__init__()
 		self.linear = nn.Sequential(
 			nn.LayerNorm(feature_dim),
-			nn.AdaptiveAvgPool1d(1),
 			nn.Flatten(),
-			nn.Linear(hidden, n_classes),
+			nn.Linear(feature_dim, n_classes),
 			nn.Sigmoid(),
         )
 	def forward(self, x):
 		return self.linear(x)
 
 
+def linear_block(in_features, out_features):
+    return nn.Sequential(
+        nn.Linear(in_features, out_features),
+        nn.BatchNorm1d(out_features),
+        nn.ELU(),
+    )
+
+class Genomics_layer(nn.Module):
+    def __init__(self):
+        super(Genomics_layer,self).__init__()
+        self.linear = nn.Sequential(
+            linear_block(35830, 2048),
+            linear_block(2048, 1024),
+            linear_block(1024, 512),
+            linear_block(512, 256),
+        )
+
+        for m in self.modules():
+            if isinstance(m, nn.Linear):
+                nn.init.normal_(m.weight)
+                nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.BatchNorm1d):
+                nn.init.constant_(m.weight, 1)
+                nn.init.constant_(m.bias, 0)
+    
+    def forward(self, x):
+        return self.linear(x)
+
+
 class Smiles_BERT(nn.Module):
-	def __init__(self, vocab_size, max_len=256, feature_dim=1024, nhead=4, feedforward_dim=1024, nlayers=6, dropout_rate=0, depth=12):
+	def __init__(self, vocab_size, max_len=256, feature_dim=512, nhead=4, feedforward_dim=512, nlayers=4, dropout_rate=0, depth=8):
 		super(Smiles_BERT, self).__init__()
 		self.embedding = Smiles_embedding(vocab_size, feature_dim, max_len)
 		trans_layer = nn.TransformerEncoderLayer(feature_dim, nhead, feedforward_dim, activation='gelu', dropout=dropout_rate)
@@ -47,15 +75,19 @@ class Smiles_BERT(nn.Module):
 		return x
 
 
-class Mariee(nn.Module):
-	def __init__(self, vocab_size, max_len, n_classes, **kwargs):
-		super(Mariee,self).__init__()
-		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, depth=12, **kwargs)
-		self.classification = classification_layer(feature_dim=1024, hidden=max_len, n_classes=n_classes)
+class DP_BERT(nn.Module):
+	def __init__(self, vocab_size=242, max_len=256, n_classes=1, **kwargs):
+		super(DP_BERT,self).__init__()
+		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, depth=8, **kwargs)
+		self.avgpool = nn.AdaptiveAvgPool1d(1)
+		self.gx = Genomics_layer()
+		self.classification = classification_layer(feature_dim=512, n_classes=n_classes)
 	
-	def forward(self, src, pos_num):
-		x = self.bert(src, pos_num)
+	def forward(self, gex, src, pos_num):
+		x1 = self.bert(src, pos_num)
+		x1 = self.avgpool(x1).flatten()
+		x2 = self.gx(gex)
+		x = torch.cat([x1,x2],dim=1)
 		x = self.classification(x)
 		return x
-
 

@@ -10,6 +10,6 @@ torchrun --nnodes=1 --nproc_per_node=1 --node_rank=0 --master_addr="220.67.121.1
         --scheduler "cosinewarmlr_v2"\
         --gamma 0.9\
         -wd 1e-04 --ts_batch_size 128\
-        --load "yes" --test_model "cerulean-oath-3"\
+        --load "yes" --test_model "classic-capybara-7"\
         --wandb "yes"
 
