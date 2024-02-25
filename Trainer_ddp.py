@@ -34,26 +34,20 @@ class Train(nn.Module):
         self.rank = rank
         setproctitle(args.model)
         ##########################################################################
-        ## Data Path
-        ref = pd.read_csv("/home/pjja2556/june/drug-response-prediction/pancacer.csv")
-        # drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/drug_fp.csv')
-        drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/smiles/classification_input.csv')
-        gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
-        mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
         ## Dataset & DataLoader
         self.args = args
         self.batch_size = args.batch_size
         self.world_size = args.world_size
         self.num_workers = args.num_workers
-        self.tr_dataset = CustomDataset(ref,drug,gex,mut,"train")
-        self.tr_sampler = DistributedSampler(self.tr_dataset, num_replicas=args.num_workers, shuffle=False)
+        self.tr_dataset = CustomDataset(load='no',states="train")
+        self.tr_sampler = DistributedSampler(self.tr_dataset, num_replicas=args.world_size, shuffle=True)
         self.tr_dataloader = DataLoader(self.tr_dataset, shuffle=False, 
                                         batch_size=int(args.batch_size/args.world_size),
                                         sampler=self.tr_sampler,
                                         num_workers=int(args.num_workers/args.world_size),
                                         pin_memory=True)
-        valid_dataset = CustomDataset(ref,drug,gex,mut,"valid")
-        self.valid_sampler = DistributedSampler(dataset=valid_dataset, shuffle=False)
+        valid_dataset = CustomDataset(load='no', states="valid")
+        self.valid_sampler = DistributedSampler(valid_dataset, num_replicas=args.world_size, shuffle=False)
         self.valid_dataloader = DataLoader(valid_dataset, shuffle=False, 
                                            batch_size=int(args.ts_batch_size/args.world_size),
                                            sampler=self.valid_sampler,

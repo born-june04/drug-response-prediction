@@ -7,36 +7,47 @@ from torch.utils.data import Dataset
 
 
 class CustomDataset(Dataset):
-    def __init__(self,ref, drug, gex, mut, states):
+    def __init__(self, load, states):
         super(CustomDataset,self)
         print("-"*10,"Start Dataset Initialization","-"*10)
-        exp_dic = self.df_to_dic(gex,"GEX")
-        mut_dic = self.df_to_dic(mut,"MUT")
-        drug_dic = self.df_to_dic(drug,"DRUG",check_drug=True)
+        if load == "yes":
+             self.df = pd.read_csv('./input_data.csv')
+        else:
+            '''Load Dataframe'''
+            ref = pd.read_csv("/home/pjja2556/june/drug-response-prediction/pancacer.csv")
+            # drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/drug_fp.csv')
+            drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/smiles/classification_input.csv')
+            gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
+            mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
 
-        input_list = []
-        for i in trange(len(ref), 
-                        desc=f"Total",
-                        leave=True):
-            d = ref["Drug Name"][i]
-            cell = ref["Cell Line Name"][i]
-            tissue = ref["Tissue"][i]
-            sub_tissue = ref["Tissue Sub-type"][i]
-            ic50 = ref["IC50"][i]
+            exp_dic = self.df_to_dic(gex,"GEX")
+            mut_dic = self.df_to_dic(mut,"MUT")
+            drug_dic = self.df_to_dic(drug,"DRUG",check_drug=True)
+
+            input_list = []
+            for i in trange(len(ref), 
+                            desc=f"Total",
+                            leave=True):
+                d = ref["Drug Name"][i]
+                cell = ref["Cell Line Name"][i]
+                tissue = ref["Tissue"][i]
+                sub_tissue = ref["Tissue Sub-type"][i]
+                ic50 = ref["IC50"][i]
+                
+                if d in drug_dic.keys():
+                    if cell in mut_dic.keys() and cell in exp_dic.keys():
+                        temp = [d,cell,tissue,sub_tissue,drug_dic[d],exp_dic[cell].values,mut_dic[cell].values,ic50]
+                        input_list.append(temp)
             
-            if d in drug_dic.keys():
-                if cell in mut_dic.keys() and cell in exp_dic.keys():
-                    temp = [d,cell,tissue,sub_tissue,drug_dic[d],exp_dic[cell].values,mut_dic[cell].values,ic50]
-                    input_list.append(temp)
-        self.df = pd.DataFrame(input_list, columns=["Drug","Cell","Tissue","SubTissue","Smiles","EXP","MUT","IC50"])
+            df = pd.DataFrame(input_list, columns=["Drug","Cell","Tissue","SubTissue","Smiles","EXP","MUT","IC50"])
+            self.df = self.split_train_valid_test(df)
+            self.df.to_csv('./input_data.csv',index=False)
+        self.df = self.df[self.df['split']==states].reset_index(drop=True)
         self.vocab = Vocab()
         self.max_ = 256
         self.ic50_max = self.df['IC50'].max()
         self.ic50_min = self.df['IC50'].min()
-        if states == "valid":
-            self.df = self.df[::500]
-            self.df.reset_index(drop=True, inplace=True)
-        print(f"Recognized dataframe : {len(self.df)}")
+        print(f"Total {states} : {self.df.shape}")
 
     def df_to_dic(self,df,desc,check_drug=False):
         return_dic = {}
@@ -52,6 +63,16 @@ class CustomDataset(Dataset):
             if key not in return_dic.keys():
                 return_dic[key]=value
         return return_dic
+
+    def split_train_valid_test(self, df):
+         train_indices = df.sample(frac=0.8, random_state=42).index
+         other_indices = df.index.difference(train_indices)
+         valid_indices = other_indices[:len(other_indices)//2]
+         test_indices = other_indices[len(other_indices)//2:]
+         df['split'] = 'test'
+         df.loc[train_indices, 'split'] = 'train'
+         df.loc[valid_indices, 'split'] = 'valid'
+         return df
 
     def __len__(self):
         return len(self.df)
