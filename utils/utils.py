@@ -2,6 +2,10 @@ from typing import Any
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 import numpy as np
+import logging
+import logging.config
+from datetime import datetime
+import os
 
 import math
 import warnings
@@ -13,6 +17,87 @@ import torch.functional as F
 from torch.optim.lr_scheduler import _LRScheduler
 from torch.utils.data import Sampler
 import torch.distributed as dist
+
+
+
+class NoOp:
+    def __getattr__(self, *args):
+        def no_op(*args, **kwargs):
+            """Accept every signature by doing non-operation."""
+            pass
+
+        return no_op
+
+
+class LevelFilter(logging.Filter):
+    def __init__(self, level):
+        self.level = level
+    def filter(self, record): # logging specific level only
+        return record.levelname == self.level
+
+# dynamically add an attribute in the module
+logging.LevelFilter = LevelFilter
+
+logging.config.dictConfig({ 
+    'version': 1,
+    'formatters': {
+        'cutomized-by-monitor': {
+            'format': '[%(levelname)s] %(asctime)s > %(message)s',
+            'datefmt': '%Y-%m-%d %H:%M:%S'
+        }
+    },
+    'filters': {
+        'info-only': {
+            '()': 'logging.LevelFilter',
+            'level': 'INFO' # an argument of init() method
+        }
+    },
+    'handlers': {
+        'out': { # pm2 logs to ~/.pm2/logs/<app-name>-out.log
+            'class': 'logging.StreamHandler',
+            'level': 'INFO',
+            'stream': 'ext://sys.stdout', # default stream is std.stderr
+            'formatter': 'cutomized-by-monitor',
+            'filters': ['info-only'] # but to log INFO only
+        },
+        'error': { # pm2 logs to ~/.pm2/logs/<app-name>-error.log
+            'class': 'logging.StreamHandler',
+            'level': 'WARNING',
+            'stream': 'ext://sys.stderr', # this logs to pm2 error
+            'formatter': 'cutomized-by-monitor'
+        }
+    },
+    'root': { # logging without getLogger() uses root
+        'level': 'DEBUG', # root logger should track all the levels so that the handlers can work at their level
+        'handlers': ['out', 'error']
+    }
+})
+
+
+def logger_setting(log_name, save_dir, debug, is_rank=False):
+    if is_rank:
+        logger = logging.getLogger(log_name)
+        # logger.propagate = False
+        formatter = logging.Formatter('[%(name)s] [%(levelname)s]: %(asctime)s > %(message)s')
+
+        log_out = os.path.join(save_dir, f"{log_name}.{datetime.now().strftime('%Y-%m-%d')}.log")
+        file_handler = logging.FileHandler(log_out)
+
+        file_handler.setFormatter(formatter)
+
+        if (logger.hasHandlers()):
+            logger.handlers.clear()
+        logger.addHandler(file_handler)
+
+        if debug:
+            logger.setLevel(logging.DEBUG)
+        else:
+            logger.setLevel(logging.INFO)
+    else:
+        logger = NoOp()
+
+    return logger
+
 
 
 class WeightedDistributedSampler(Sampler):

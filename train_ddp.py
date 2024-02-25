@@ -1,18 +1,23 @@
 from Trainer_ddp import Train
+from utils.utils import logger_setting
 import torch
 import torch.distributed as dist
 import os
 from arg import get_args
-import datetime
 import time
 
 
-if __name__ == '__main__':
-
+def main():
     args = get_args()
     args.global_rank = int(os.environ["RANK"])
     args.local_rank = int(os.environ["LOCAL_RANK"])
     args.world_size = int(os.environ["WORLD_SIZE"])
+
+    '''logger'''
+    save_dir = os.path.join(args.save_path, 'log')
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+    logger = logger_setting("noise_classification",save_dir, False, True if args.local_rank == 0 else False)
 
     n_gpu = int(os.environ["WORLD_SIZE"]) if "WORLD_SIZE" in os.environ else 1
     args.distributed = n_gpu >= 1
@@ -27,7 +32,7 @@ if __name__ == '__main__':
                                 rank=args.global_rank)
         # dist.barrier()
 
-    trainer = Train(args, args.local_rank)
+    trainer = Train(args, args.local_rank, logger)
     start = time.time()
     trainer.fit()
 
@@ -35,6 +40,9 @@ if __name__ == '__main__':
         dist.destroy_process_group()
 
     end = time.time() - start
-    print(f"Total Training duration : {end:.4f}")
-    print("="*100)
-    print("="*30,"Finished Training","="*30)
+    logger.info("\033[41mFinish Training\033[0m")
+    logger.info(f"Total Training duration : {end:.4f}")
+
+
+if __name__ == '__main__':
+    main()

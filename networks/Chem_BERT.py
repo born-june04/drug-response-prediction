@@ -78,14 +78,15 @@ class Smiles_BERT(nn.Module):
 class DP_BERT(nn.Module):
 	def __init__(self, vocab_size=242, max_len=256, n_classes=1, **kwargs):
 		super(DP_BERT,self).__init__()
-		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, depth=8, **kwargs)
+		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, **kwargs)
 		self.avgpool = nn.AdaptiveAvgPool1d(1)
+		self.flatten = nn.Flatten()
 		self.gx = Genomics_layer()
 		self.classification = classification_layer(feature_dim=512, n_classes=n_classes)
 	
 	def forward(self, gex, src, pos_num):
 		x1 = self.bert(src, pos_num)
-		x1 = self.avgpool(x1).flatten()
+		x1 = self.flatten(self.avgpool(x1))
 		x2 = self.gx(gex)
 		x = torch.cat([x1,x2],dim=1)
 		x = self.classification(x)

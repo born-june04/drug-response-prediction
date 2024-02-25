@@ -24,9 +24,11 @@ from arg import save_args
 class Train(nn.Module):
     def __init__(self,
                  args,
-                 rank):
+                 rank,
+                 logger):
         super().__init__()
-        print("\033[41mStart Initialization\033[0m")
+        self.logger = logger
+        self.logger.info("\033[41mStart Initialization\033[0m")
         torch.cuda.empty_cache()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.rank = rank
@@ -34,7 +36,8 @@ class Train(nn.Module):
         ##########################################################################
         ## Data Path
         ref = pd.read_csv("/home/pjja2556/june/drug-response-prediction/pancacer.csv")
-        drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/drug_fp.csv')
+        # drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/drug_fp.csv')
+        drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/smiles/classification_input.csv')
         gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
         mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
         ## Dataset & DataLoader
@@ -81,14 +84,12 @@ class Train(nn.Module):
         if args.load == "yes":
             wandb_name = args.test_model
             PATH = f"/home/pjja2556/june/drug-response-prediction/weights/{wandb_name}/{wandb_name}.pt"
-            if self.rank == 0:
-                print(f"\033[46mmodel : {args.model} | load from : {wandb_name}\033[0m")
+            self.logger.info(f"model : {args.model} | load from : \033[41m{wandb_name}\033[0m")
             model = get_model(args).to(self.device)
             model.load_state_dict(torch.load(PATH,map_location='cpu'))
             self.model = DDP(module=model, device_ids=[rank])
         else:
-            if self.rank == 0:
-                print(f"\033[46mmodel : {args.model} \033[0m")
+            self.logger.info(f"\033[46mmodel : {args.model} \033[0m")
             net = get_model(args).to(self.device)
             self.model = DDP(module=net, device_ids=[rank])
         ## Network Objective function + Optimizer
@@ -109,9 +110,10 @@ class Train(nn.Module):
                                             num_workers=int(args.num_workers/args.world_size),
                                             pin_memory=True)
 
-        ## Training
-        print("\033[41mFinished Initalization\033[0m")
-        print("\033[41mStart Training\033[0m")
+        ###Training
+        self.logger.info("\033[41mFinished Initalization\033[0m")
+        self.logger.info("\033[41mStart Training\033[0m")
+
 
         self.epochs = args.epochs
         self.name = name
@@ -125,30 +127,32 @@ class Train(nn.Module):
         metrics = tuple(torch.tensor(m, device=self.device) if not isinstance(m, torch.Tensor) else m.to(self.device) for m in metrics)
         dst = 0
         dist.barrier()
-        print(f"Rank:{self.rank} is ready to exchange")
+        self.logger.info(f"Rank:{self.rank} is ready to exchange")
         [dist.reduce(m, dst=dst, op=dist.ReduceOp.SUM, async_op=False) for m in metrics]
-        print(f"---All Reduce Complete | Destination : [{self.rank}->{dst}]---")
+        self.logger.info(f"All Reduce Complete | Destination : [{self.rank}->{dst}]")
         torch.cuda.synchronize()
         return tuple(m.detach().item()/self.world_size for m in metrics)
 
     def tensor_size_in_bytes(self,tensor):
         return tensor.element_size() * tensor.nelement()
     
-    def hard_mining(self, model):
-        print("--Setting WeightedSampler--")
-        model.eval()
-        r2_scores = []
+    def hard_mining(self, model, cls):
+        self.logger.info("Setting WeightedSampler")
+        model.eval(), cls.eval()
+        scores = []
         with torch.no_grad():
             batch_iter = tqdm(enumerate(self.tr_dataloader), total=len(self.tr_dataloader), bar_format='{l_bar}{bar:150}{r_bar}')
-            for idx, (x,y) in batch_iter:
-                x,y = x.to(self.device), y.unsqueeze(1).to(self.device)
-                y_pred = model(x)
-                r2 = self.r2_square(y_pred, y)
-                r2_scores.append(r2.item())
-                batch_iter.set_description(f"\033[92mRANK-{self.rank} : train|{idx} R2:{r2.item():.4f}\033[0m")
-        weights = [1-score/2 for i,score in enumerate(r2_scores)]
-        print("--Weights all computed--")
+            for idx, (img, label) in batch_iter:
+                img,label = img.to(self.device), label.to(self.device)
+                z = model(img)
+                pred = cls(z)
+                loss = nn.functional.binary_cross_entropy_with_logits(pred, label)
+                scores.append(loss.item())
+                batch_iter.set_description(f"\033[92mRANK-{self.rank} : train|{idx} BCE:{loss.item():.4f}\033[0m")
+        weights = [1-score/2 for score in scores]
+        self.logger.info("Weights all computed")
         return torch.as_tensor(weights, dtype=torch.double)
+
 
 
     def fit(self):
@@ -161,12 +165,17 @@ class Train(nn.Module):
             for idx, (x,smiles_input,y) in batch_iter:
                 ######################
                 self.optimizer.zero_grad(), self.model.zero_grad()
+                '''Cuda'''
                 x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
-                pos_num = torch.arange(256).unsqueeze(0).to(self.device)
+                pos_num = torch.arange(256).repeat(self.batch_size,1).to(self.device)
+                '''Model'''
                 y_pred = self.model(x,smiles_input,pos_num)
+                '''Loss'''
                 loss = self.loss_function(y_pred, y)
                 loss += self.mape(y_pred, y)
+                '''Metrics'''
                 r2 = self.r2_square(y_pred,y)
+                '''Backprop'''
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=10.0, norm_type=2, error_if_nonfinite=False)
                 self.optimizer.step()
@@ -178,41 +187,41 @@ class Train(nn.Module):
                 torch.cuda.empty_cache()
                 #######################
             self.scheduler.step()
-            print(f"\033[42mRANK{self.rank}|train|epoch:{epoch}| MSE:{tr_loss/len(self.tr_dataloader):.4f} R2:{tr_r2/len(self.tr_dataloader)}\033[0m")
+            self.logger.info(f"\033[42mRANK{self.rank}|train|epoch:{epoch}| MSE:{tr_loss/len(self.tr_dataloader):.4f} R2:{tr_r2/len(self.tr_dataloader)}\033[0m")
             tr_loss, tr_r2 = self.all_reduce_tensor((tr_loss, tr_r2))
             if self.rank==0 and self.w == "yes":
-                print(f"--Logging in {self.rank}--")
                 wandb.log({
                     "learning_rate" : lr,
                     "training_loss" : tr_loss/len(self.tr_dataloader),
                     "training_R2" : tr_r2/len(self.tr_dataloader),
                     },step = epoch)
-            print(f"--Training Finished [{epoch}/{self.epochs}]--")
+            self.logger.info(f"Training Finished [{epoch}/{self.epochs}]")
             if epoch%self.valid_epoch == 0:
-                print(f"--Start Validation [{epoch}/{self.epochs}]--")
+                self.logger.info(f"Start Validation [{epoch}/{self.epochs}]")
                 valid_loss,valid_r2 = 0.0,0.0
                 self.model.eval()
                 with torch.no_grad():
                     valid_iter = tqdm(enumerate(self.valid_dataloader), total=len(self.valid_dataloader))
-                    for idx, (x,y) in valid_iter:
-                        x,y = x.to(self.device), y.unsqueeze(1).to(self.device)
-                        y_pred = self.model(x)
+                    for idx, (x,smiles_input,y) in valid_iter:
+                        x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
+                        pos_num = torch.arange(256).repeat(self.batch_size,1).to(self.device)
+                        y_pred = self.model(x,smiles_input,pos_num)
                         loss = self.loss_function(y_pred, y)
                         loss += self.mape(y_pred, y)
-                        r2 = self.r2_square(y_pred, y)
+                        r2 = self.r2_square(y_pred,y)
                         #######################
                         valid_loss += loss.item()
                         valid_r2 += r2.item()
                         valid_iter.set_description(f"\033[95mRANK{self.rank}|valid|{idx}| loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
                         torch.cuda.empty_cache()
                         #######################
-                    print(f"\033[45mRANK{self.rank}|valid|epoch:{epoch}| MSE:{valid_loss/len(self.valid_dataloader):.4f} R2:{valid_r2/len(self.valid_dataloader):.4f}\033[0m")
+                    self.logger.info(f"\033[45mRANK{self.rank}|valid|epoch:{epoch}| MSE:{valid_loss/len(self.valid_dataloader):.4f} R2:{valid_r2/len(self.valid_dataloader):.4f}\033[0m")
                     valid_loss, valid_r2 = self.all_reduce_tensor((valid_loss, valid_r2))
                     if self.rank==0:
-                        print(f"--Searching for possible Early Stopping in {self.rank}--")
+                        self.logger.info(f"Searching for possible Early Stopping in {self.rank}")
                         current_r2 = valid_r2/len(self.valid_dataloader)
                         if best_r2 < current_r2:
-                            print(f"(Update) Best R2 : {best_r2:.4f} -> : {current_r2:.4f}")
+                            self.logger.info(f"(Update) Best R2 : {best_r2:.4f} -> : {current_r2:.4f}")
                             best_r2 = current_r2
                             early_stop_count = 0
                             torch.save(self.model.module.state_dict(), self.model_save_path)
@@ -220,20 +229,20 @@ class Train(nn.Module):
                             if best_r2 < self.target_metrics:
                                 early_stop_count = 0
                             else:
-                                print(f"(Patient) ({early_stop_count}/{self.early_stop_threshold}) Best MS_SSIM:{best_r2:.4f} Current MS_SSIM : {current_r2:.4f} Delta : {best_r2 - current_r2:.4f}")
+                                self.logger.info(f"(Patient) ({early_stop_count}/{self.early_stop_threshold}) Best MS_SSIM:{best_r2:.4f} Current MS_SSIM : {current_r2:.4f} Delta : {best_r2 - current_r2:.4f}")
                                 early_stop_count += 1
                         if early_stop_count >= self.early_stop_threshold:
-                            print("-"*30,"Early Stop","-"*30)
+                            self.logger.info("Early Stop")
                             break
                         if self.w == "yes":
-                            print(f"--Logging in {self.rank}--")
+                            self.logger.info(f"Logging in {self.rank}")
                             wandb.log({
                                 "validation_loss" : valid_loss/len(self.tr_dataloader),
                                 "validation_R2" : valid_r2/len(self.tr_dataloader),
                                 },step = epoch)
-                    print(f"--Validition in RANK:[{self.rank}] finished--")
+                    self.logger.info(f"Validition in RANK:[{self.rank}] finished")
                     dist.barrier()
-                    print(f"--Validation Finished [{epoch}/{self.epochs}]--")
+                    self.logger.info(f"Validation Finished [{epoch}/{self.epochs}]")
             
             ## re-initialize the Dataloader
             if epoch%50==0 and epoch!=0:

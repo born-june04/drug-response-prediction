@@ -1,4 +1,5 @@
 from networks.MLP import *
+from networks.Chem_BERT import DP_BERT
 
 from utils.utils import CosineAnnealingWarmupRestarts
 import numpy as np
@@ -11,6 +12,9 @@ def get_model(option):
 
     if m == 'mlp':
         model = MLP()
+        return model
+    elif m == 'bert':
+        model = DP_BERT(depth=6)
         return model
 
 

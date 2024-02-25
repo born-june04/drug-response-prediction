@@ -72,7 +72,7 @@ class CustomDataset(Dataset):
 
         padding = [0 for _ in range(self.max_ - len(input_data))]
         input_data.extend(padding)
-        smiles_input = torch.tensor(input_data).type(torch.int32).unsqueeze(0)
+        smiles_input = torch.tensor(input_data).type(torch.int32)
         
         # ssp_x = torch.tensor(self.df["SSP"][index].astype(np.float32), dtype=torch.float32)
         exp_x = torch.tensor(self.df["EXP"][index].astype(np.float32), dtype=torch.float32)
