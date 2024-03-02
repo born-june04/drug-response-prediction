@@ -87,8 +87,7 @@ class Train(nn.Module):
             net = get_model(args).to(self.device)
             self.model = DDP(module=net, device_ids=[rank])
         ## Network Objective function + Optimizer
-        self.loss_function = get_loss(args).to(self.device)
-        self.mape = MeanAbsolutePercentageError().to(self.device)
+        self.loss_function = total_loss(args).to(self.device)
         self.r2_square = R2Score().to(self.device)
 
         self.optimizer = get_optimizer(args, self.model.parameters())
@@ -132,14 +131,13 @@ class Train(nn.Module):
     
     def hard_mining(self, model, cls):
         self.logger.info("Setting WeightedSampler")
-        model.eval(), cls.eval()
+        model.eval()
         scores = []
         with torch.no_grad():
             batch_iter = tqdm(enumerate(self.tr_dataloader), total=len(self.tr_dataloader), bar_format='{l_bar}{bar:150}{r_bar}')
             for idx, (img, label) in batch_iter:
                 img,label = img.to(self.device), label.to(self.device)
-                z = model(img)
-                pred = cls(z)
+                pred = model(img)
                 loss = nn.functional.binary_cross_entropy_with_logits(pred, label)
                 scores.append(loss.item())
                 batch_iter.set_description(f"\033[92mRANK-{self.rank} : train|{idx} BCE:{loss.item():.4f}\033[0m")
@@ -166,7 +164,6 @@ class Train(nn.Module):
                 y_pred = self.model(x,smiles_input,pos_num)
                 '''Loss'''
                 loss = self.loss_function(y_pred, y)
-                loss += self.mape(y_pred, y)
                 '''Metrics'''
                 r2 = self.r2_square(y_pred,y)
                 '''Backprop'''
@@ -177,11 +174,11 @@ class Train(nn.Module):
                 #######################
                 tr_loss += loss.item()
                 tr_r2 += r2.item()
-                batch_iter.set_description(f"\033[92mRANK{self.rank}|train|{idx}| lr:{lr:.6f} loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
+                batch_iter.set_description(f"\033[92mRANK{self.rank}|train|{idx}| lr:{lr} loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
                 torch.cuda.empty_cache()
                 #######################
             self.scheduler.step()
-            self.logger.info(f"\033[42mRANK{self.rank}|train|epoch:{epoch}| MSE:{tr_loss/len(self.tr_dataloader):.4f} R2:{tr_r2/len(self.tr_dataloader)}\033[0m")
+            self.logger.info(f"\033[42mRANK{self.rank}|train|epoch:{epoch}| loss:{tr_loss/len(self.tr_dataloader):.4f} R2:{tr_r2/len(self.tr_dataloader)}\033[0m")
             tr_loss, tr_r2 = self.all_reduce_tensor((tr_loss, tr_r2))
             if self.rank==0 and self.w == "yes":
                 wandb.log({
@@ -201,7 +198,6 @@ class Train(nn.Module):
                         pos_num = torch.arange(188).repeat(x.shape[0],1).to(self.device)
                         y_pred = self.model(x,smiles_input,pos_num)
                         loss = self.loss_function(y_pred, y)
-                        loss += self.mape(y_pred, y)
                         r2 = self.r2_square(y_pred,y)
                         #######################
                         valid_loss += loss.item()
@@ -209,7 +205,7 @@ class Train(nn.Module):
                         valid_iter.set_description(f"\033[95mRANK{self.rank}|valid|{idx}| loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
                         torch.cuda.empty_cache()
                         #######################
-                    self.logger.info(f"\033[45mRANK{self.rank}|valid|epoch:{epoch}| MSE:{valid_loss/len(self.valid_dataloader):.4f} R2:{valid_r2/len(self.valid_dataloader):.4f}\033[0m")
+                    self.logger.info(f"\033[45mRANK{self.rank}|valid|epoch:{epoch}| loss:{valid_loss/len(self.valid_dataloader):.4f} R2:{valid_r2/len(self.valid_dataloader):.4f}\033[0m")
                     valid_loss, valid_r2 = self.all_reduce_tensor((valid_loss, valid_r2))
                     if self.rank==0:
                         self.logger.info(f"Searching for possible Early Stopping in {self.rank}")
@@ -239,9 +235,9 @@ class Train(nn.Module):
                     self.logger.info(f"Validation Finished [{epoch}/{self.epochs}]")
             
             ## re-initialize the Dataloader
-            if epoch%50==0 and epoch!=0:
+            if epoch in [self.epochs//3, self.epochs*2//3]:
                 weights = self.hard_mining(self.model)
-                self.tr_sampler = WeightedDistributedSampler(dataset=self.tr_dataset, weights=weights, num_replicas=self.num_workers)
+                self.tr_sampler = WeightedDistributedSampler(dataset=self.tr_dataset, weights=weights, num_replicas=self.world_size)
                 self.tr_dataloader = DataLoader(self.tr_dataset, shuffle=False, 
                                                 batch_size=int(self.batch_size/self.world_size),
                                                 sampler=self.tr_sampler,

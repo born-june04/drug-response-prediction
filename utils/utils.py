@@ -15,6 +15,7 @@ import torch
 import torch.nn as nn
 import torch.functional as F
 from torch.optim.lr_scheduler import _LRScheduler
+from torchmetrics.regression import MeanAbsolutePercentageError,R2Score
 from torch.utils.data import Sampler
 import torch.distributed as dist
 
@@ -243,3 +244,17 @@ class Focal_BCE(nn.Module):
         return loss
 
 
+class total_loss(nn.Module):
+    def __init__(self):
+        super(total_loss).__init__()
+        self.r2 = R2Score()
+        self.mape = MeanAbsolutePercentageError()
+        self.mse = nn.MSELoss()
+    
+    def __call__(self, pred, target):
+        r2_score = self.r2(pred, target)
+        r2_loss = 1 - ((r2_score +1)/(1+1))
+        mape = self.mape(pred,target)
+        mse = self.mse(pred,target)
+
+        return r2_loss+mape+mse
