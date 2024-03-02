@@ -31,7 +31,7 @@ class classification_layer(nn.Module):
 def linear_block(in_features, out_features):
     return nn.Sequential(
         nn.Linear(in_features, out_features),
-        nn.BatchNorm1d(out_features),
+        nn.InstanceNorm1d(out_features),
         nn.ELU(),
     )
 
@@ -39,7 +39,9 @@ class Genomics_layer(nn.Module):
     def __init__(self):
         super(Genomics_layer,self).__init__()
         self.linear = nn.Sequential(
-            linear_block(35830, 2048),
+            linear_block(35830, 10000),
+			linear_block(10000, 5000),
+			linear_block(5000, 2048),
             linear_block(2048, 1024),
             linear_block(1024, 512),
             linear_block(512, 256),

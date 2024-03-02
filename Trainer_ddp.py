@@ -87,7 +87,7 @@ class Train(nn.Module):
             net = get_model(args).to(self.device)
             self.model = DDP(module=net, device_ids=[rank])
         ## Network Objective function + Optimizer
-        self.loss_function = total_loss(args).to(self.device)
+        self.loss_function = total_loss().to(self.device)
         self.r2_square = R2Score().to(self.device)
 
         self.optimizer = get_optimizer(args, self.model.parameters())

@@ -227,26 +227,12 @@ class CosineAnnealingWarmupRestarts(_LRScheduler):
 
 
 
-class Focal_BCE(nn.Module):
-    def __init__(self, num_label=23, gamma=2):
-        super().__init__()
-        self.gamma = gamma
-        self.num_label = num_label
-    
-    def __call__(self, logits, targets):
-        logits = logits.reshape(-1)
-        targets = targets.reshape(-1)
-        # p = torch.sigmoid(logits)
-        p = torch.where(targets >= 0.5, logits, 1-logits)
-        logp = - torch.log(torch.clamp(p, 1e-04, 1-1e-04))
-        loss = logp*((1-p)**self.gamma)
-        loss = self.num_label*loss.mean()
-        return loss
 
 
 class total_loss(nn.Module):
     def __init__(self):
-        super(total_loss).__init__()
+        super(total_loss,self).__init__()
+        
         self.r2 = R2Score()
         self.mape = MeanAbsolutePercentageError()
         self.mse = nn.MSELoss()
@@ -258,3 +244,5 @@ class total_loss(nn.Module):
         mse = self.mse(pred,target)
 
         return r2_loss+mape+mse
+
+
