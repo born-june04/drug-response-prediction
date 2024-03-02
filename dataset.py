@@ -7,11 +7,12 @@ from torch.utils.data import Dataset
 
 
 class CustomDataset(Dataset):
-    def __init__(self, load, states):
+    def __init__(self, states, load=None):
         super(CustomDataset,self)
         print("-"*10,"Start Dataset Initialization","-"*10)
-        if load == "yes":
-             self.df = pd.read_csv('./input_data.csv')
+        if isinstance(load, pd.DataFrame):
+            #  self.df = pd.read_csv('./input_data.csv')
+             self.df = load
         else:
             '''Load Dataframe'''
             ref = pd.read_csv("/home/pjja2556/june/drug-response-prediction/pancacer.csv")
@@ -42,9 +43,16 @@ class CustomDataset(Dataset):
             df = pd.DataFrame(input_list, columns=["Drug","Cell","Tissue","SubTissue","Smiles","EXP","MUT","IC50"])
             self.df = self.split_train_valid_test(df)
             self.df.to_csv('./input_data.csv',index=False)
-        self.df = self.df[self.df['split']==states].reset_index(drop=True)
+        
+        '''split df'''
+        self.df = self.df[self.df['split']==states]
+        if states == "train":
+             self.df = df.sample(frac=1.0)
+        self.df.reset_index(drop=True, inplace=True)
+        
+        '''token'''
         self.vocab = Vocab()
-        self.max_ = 256
+        self.max_ = 188
         self.ic50_max = self.df['IC50'].max()
         self.ic50_min = self.df['IC50'].min()
         print(f"Total {states} : {self.df.shape}")
@@ -102,7 +110,6 @@ class CustomDataset(Dataset):
 
         y = torch.tensor(self.df["IC50"][index].astype(np.float32),dtype=torch.float32)
         y = (y - self.ic50_min) / (self.ic50_max - self.ic50_min+1e-60)
-
         return x,smiles_input,y
 
 
@@ -120,9 +127,16 @@ class Vocab(object):
 							'(', 'n', '2', 'c', 'F', ')', '=', 'N', '3', 'S', '/', 's', '-', '+', 'o', 'P', \
 							 'R', '\\', 'L', '#', 'X', '6', 'B', '7', '4', 'I', '5', 'i', 'p', '8', '9', '%', '0', '.', ':', 'A']
 
-		self.dict = {s: i for i, s in enumerate(self.voca_list)}
+		self.dict = {s: i+5 for i, s in enumerate(self.voca_list)}
 
 	def __len__(self):
-		return len(self.voca_list)
+		return len(self.voca_list)+5 ## add necessaries
 
 
+
+if __name__ == "__main__":
+     vocab = Vocab()
+     print(vocab.__len__())
+     ds = CustomDataset(states='train')
+     x,sm,y = ds[0]
+     print(sm.shape)

@@ -39,14 +39,14 @@ class Train(nn.Module):
         self.batch_size = args.batch_size
         self.world_size = args.world_size
         self.num_workers = args.num_workers
-        self.tr_dataset = CustomDataset(load='no',states="train")
+        self.tr_dataset = CustomDataset(states="train")
         self.tr_sampler = DistributedSampler(self.tr_dataset, num_replicas=args.world_size, shuffle=True)
         self.tr_dataloader = DataLoader(self.tr_dataset, shuffle=False, 
                                         batch_size=int(args.batch_size/args.world_size),
                                         sampler=self.tr_sampler,
                                         num_workers=int(args.num_workers/args.world_size),
                                         pin_memory=True)
-        valid_dataset = CustomDataset(load='no', states="valid")
+        valid_dataset = CustomDataset(states="valid", load=self.tr_dataset.df)
         self.valid_sampler = DistributedSampler(valid_dataset, num_replicas=args.world_size, shuffle=False)
         self.valid_dataloader = DataLoader(valid_dataset, shuffle=False, 
                                            batch_size=int(args.ts_batch_size/args.world_size),
@@ -161,7 +161,7 @@ class Train(nn.Module):
                 self.optimizer.zero_grad(), self.model.zero_grad()
                 '''Cuda'''
                 x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
-                pos_num = torch.arange(256).repeat(x.shape[0],1).to(self.device)
+                pos_num = torch.arange(188).repeat(x.shape[0],1).to(self.device)
                 '''Model'''
                 y_pred = self.model(x,smiles_input,pos_num)
                 '''Loss'''
@@ -198,7 +198,7 @@ class Train(nn.Module):
                     valid_iter = tqdm(enumerate(self.valid_dataloader), total=len(self.valid_dataloader))
                     for idx, (x,smiles_input,y) in valid_iter:
                         x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
-                        pos_num = torch.arange(256).repeat(x.shape[0],1).to(self.device)
+                        pos_num = torch.arange(188).repeat(x.shape[0],1).to(self.device)
                         y_pred = self.model(x,smiles_input,pos_num)
                         loss = self.loss_function(y_pred, y)
                         loss += self.mape(y_pred, y)

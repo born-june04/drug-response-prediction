@@ -58,11 +58,11 @@ class Genomics_layer(nn.Module):
 
 
 class Smiles_BERT(nn.Module):
-	def __init__(self, vocab_size, max_len=256, feature_dim=512, nhead=4, feedforward_dim=512, nlayers=4, dropout_rate=0, depth=8):
+	def __init__(self, vocab_size, max_len=256, feature_dim=256, nhead=4, feedforward_dim=256, nlayers=4, dropout_rate=0, depth=8):
 		super(Smiles_BERT, self).__init__()
 		self.embedding = Smiles_embedding(vocab_size, feature_dim, max_len)
 		trans_layer = nn.TransformerEncoderLayer(feature_dim, nhead, feedforward_dim, activation='gelu', dropout=dropout_rate)
-		self.transformer_encoder = nn.ModuleList([nn.TransformerEncoder(trans_layer, num_layers=nlayers) for _ in range(depth)])
+		self.transformer_encoder = nn.ModuleList([nn.TransformerEncoder(trans_layer, num_layers=nlayers, norm=nn.InstanceNorm1d(128)) for _ in range(depth)])
 		self.depth = depth
 
 	def forward(self, src, pos_num):
@@ -76,13 +76,13 @@ class Smiles_BERT(nn.Module):
 
 
 class DP_BERT(nn.Module):
-	def __init__(self, vocab_size=242, max_len=256, n_classes=1, **kwargs):
+	def __init__(self, vocab_size=53, max_len=188, n_classes=1, **kwargs):
 		super(DP_BERT,self).__init__()
 		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, **kwargs)
 		self.avgpool = nn.AdaptiveAvgPool1d(1)
 		self.flatten = nn.Flatten()
 		self.gx = Genomics_layer()
-		self.classification = classification_layer(feature_dim=512, n_classes=n_classes)
+		self.classification = classification_layer(feature_dim=444, n_classes=n_classes)
 	
 	def forward(self, gex, src, pos_num):
 		x1 = self.bert(src, pos_num)

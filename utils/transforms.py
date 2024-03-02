@@ -14,7 +14,7 @@ def get_model(option):
         model = MLP()
         return model
     elif m == 'bert':
-        model = DP_BERT(depth=6)
+        model = DP_BERT(depth=8)
         return model
 
 
