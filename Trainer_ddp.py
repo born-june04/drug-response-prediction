@@ -161,7 +161,7 @@ class Train(nn.Module):
                 self.optimizer.zero_grad(), self.model.zero_grad()
                 '''Cuda'''
                 x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
-                pos_num = torch.arange(256).repeat(self.batch_size,1).to(self.device)
+                pos_num = torch.arange(256).repeat(x.shape[0],1).to(self.device)
                 '''Model'''
                 y_pred = self.model(x,smiles_input,pos_num)
                 '''Loss'''
@@ -198,7 +198,7 @@ class Train(nn.Module):
                     valid_iter = tqdm(enumerate(self.valid_dataloader), total=len(self.valid_dataloader))
                     for idx, (x,smiles_input,y) in valid_iter:
                         x,smiles_input,y = x.to(self.device),smiles_input.to(self.device),y.unsqueeze(1).to(self.device)
-                        pos_num = torch.arange(256).repeat(self.batch_size,1).to(self.device)
+                        pos_num = torch.arange(256).repeat(x.shape[0],1).to(self.device)
                         y_pred = self.model(x,smiles_input,pos_num)
                         loss = self.loss_function(y_pred, y)
                         loss += self.mape(y_pred, y)
