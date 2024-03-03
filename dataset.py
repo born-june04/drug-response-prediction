@@ -139,4 +139,5 @@ if __name__ == "__main__":
      print(vocab.__len__())
      ds = CustomDataset(states='train')
      x,sm,y = ds[0]
-     print(sm.shape)
+     print(x.shape, sm.shape)
+

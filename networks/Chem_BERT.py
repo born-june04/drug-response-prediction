@@ -30,9 +30,10 @@ class classification_layer(nn.Module):
 
 def linear_block(in_features, out_features):
     return nn.Sequential(
-        nn.Linear(in_features, out_features),
+        nn.Linear(in_features, in_features),
+		nn.AdaptiveMaxPool1d(out_features),
         nn.InstanceNorm1d(out_features),
-        nn.ELU(),
+        nn.GELU(),
     )
 
 class Genomics_layer(nn.Module):

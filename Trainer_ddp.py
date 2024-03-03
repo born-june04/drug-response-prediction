@@ -174,7 +174,7 @@ class Train(nn.Module):
                 #######################
                 tr_loss += loss.item()
                 tr_r2 += r2.item()
-                batch_iter.set_description(f"\033[92mRANK{self.rank}|train|{idx}| lr:{lr} loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
+                batch_iter.set_description(f"\033[92mRANK{self.rank}|train|{idx}| lr:{lr:.7f} loss:{loss.item():.4f} R2:{r2:.4f}\033[0m")
                 torch.cuda.empty_cache()
                 #######################
             self.scheduler.step()
