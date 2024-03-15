@@ -20,6 +20,7 @@ class classification_layer(nn.Module):
 		super().__init__()
 		self.linear = nn.Sequential(
 			nn.LayerNorm(feature_dim),
+			nn.AdaptiveMaxPool1d(feature_dim),
 			nn.Flatten(),
 			nn.Linear(feature_dim, n_classes),
 			nn.Sigmoid(),
@@ -28,40 +29,54 @@ class classification_layer(nn.Module):
 		return self.linear(x)
 
 
-def linear_block(in_features, out_features):
-    return nn.Sequential(
-        nn.Linear(in_features, in_features),
-		nn.AdaptiveMaxPool1d(out_features),
-        nn.InstanceNorm1d(out_features),
-        nn.GELU(),
-    )
+def linear_block(in_features, out_features, pool=False):
+	if pool:
+		return nn.Sequential(
+			nn.InstanceNorm1d(out_features),
+			nn.AdaptiveMaxPool1d(out_features),
+		)
+	else:
+		return nn.Sequential(
+			nn.Linear(in_features, out_features),
+			nn.InstanceNorm1d(out_features),
+			nn.GELU(),
+		)
+
+class residual(nn.Module):
+	def __init__(self, in_features, out_features):
+		super(residual,self).__init__()
+		self.fc = nn.Sequential(
+			linear_block(in_features, in_features),
+			linear_block(in_features, out_features)
+		)
+		self.res = linear_block(in_features, out_features, pool=True)
+
+	
+	def forward(self, x):
+		return self.fc(x) + self.res(x)
+
 
 class Genomics_layer(nn.Module):
     def __init__(self):
         super(Genomics_layer,self).__init__()
         self.linear = nn.Sequential(
             linear_block(35830, 10000),
-			linear_block(10000, 5000),
-			linear_block(5000, 2048),
-            linear_block(2048, 1024),
-            linear_block(1024, 512),
-            linear_block(512, 256),
+			residual(10000, 5000),
+			residual(5000, 1024),
+			residual(1024, 256),
         )
 
         for m in self.modules():
             if isinstance(m, nn.Linear):
                 nn.init.normal_(m.weight)
                 nn.init.zeros_(m.bias)
-            elif isinstance(m, nn.BatchNorm1d):
-                nn.init.constant_(m.weight, 1)
-                nn.init.constant_(m.bias, 0)
-    
+			
     def forward(self, x):
         return self.linear(x)
 
 
 class Smiles_BERT(nn.Module):
-	def __init__(self, vocab_size, max_len=256, feature_dim=256, nhead=4, feedforward_dim=256, nlayers=4, dropout_rate=0, depth=8):
+	def __init__(self, vocab_size, max_len=256, feature_dim=256, nhead=4, feedforward_dim=256, nlayers=4, dropout_rate=0, depth=14):
 		super(Smiles_BERT, self).__init__()
 		self.embedding = Smiles_embedding(vocab_size, feature_dim, max_len)
 		trans_layer = nn.TransformerEncoderLayer(feature_dim, nhead, feedforward_dim, activation='gelu', dropout=dropout_rate)
@@ -82,7 +97,7 @@ class DP_BERT(nn.Module):
 	def __init__(self, vocab_size=53, max_len=188, n_classes=1, **kwargs):
 		super(DP_BERT,self).__init__()
 		self.bert = Smiles_BERT(vocab_size=vocab_size, max_len=max_len, **kwargs)
-		self.avgpool = nn.AdaptiveAvgPool1d(1)
+		self.avgpool = nn.AdaptiveMaxPool1d(1)
 		self.flatten = nn.Flatten()
 		self.gx = Genomics_layer()
 		self.classification = classification_layer(feature_dim=444, n_classes=n_classes)

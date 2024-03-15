@@ -129,7 +129,7 @@ class Train(nn.Module):
     def tensor_size_in_bytes(self,tensor):
         return tensor.element_size() * tensor.nelement()
     
-    def hard_mining(self, model, cls):
+    def hard_mining(self, model):
         self.logger.info("Setting WeightedSampler")
         model.eval()
         scores = []
