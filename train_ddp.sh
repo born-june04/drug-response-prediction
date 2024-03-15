@@ -1,7 +1,7 @@
 export CUDA_VISIBLE_DEVICES=0
 export OMP_NUM_THREADS=1
 
-torchrun --nnodes=1 --nproc_per_node=1 --node_rank=0 --master_addr="220.67.121.134" --master_port=2024 train_ddp.py \
+torchrun --nnodes=1 --nproc_per_node=1 --node_rank=0 --master_addr="220.67.121.134" --master_port=2023 train_ddp.py \
         --model "bert"\
         --batch_size 16 --epochs 2048\
         --loss "mse"\

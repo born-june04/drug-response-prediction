@@ -1,6 +1,7 @@
 import math
 import torch
 import torch.nn as nn
+from CrossAttention import MCA
 
 
 
@@ -100,13 +101,26 @@ class DP_BERT(nn.Module):
 		self.avgpool = nn.AdaptiveMaxPool1d(1)
 		self.flatten = nn.Flatten()
 		self.gx = Genomics_layer()
-		self.classification = classification_layer(feature_dim=444, n_classes=n_classes)
+		'''Cross Attention for Genomics and Drug feature Fusion'''
+		self.mca = MCA(dim1=188, dim2=256, dim=256)
+		# self.classification = classification_layer(feature_dim=444, n_classes=n_classes)
+		self.classification = classification_layer(feature_dim=256, n_classes=n_classes)
 	
 	def forward(self, gex, src, pos_num):
 		x1 = self.bert(src, pos_num)
 		x1 = self.flatten(self.avgpool(x1))
 		x2 = self.gx(gex)
-		x = torch.cat([x1,x2],dim=1)
-		x = self.classification(x)
+		# x = torch.cat([x1,x2],dim=1)
+		x = self.mca(x1.unsqueeze(0), x2.unsqueeze(0), x2.unsqueeze(0))
+		x = self.classification(x[0])
 		return x
+
+
+if __name__ == "__main__":
+	model = DP_BERT()
+	B = 1
+	x = torch.randn((B,35830))
+	sm = torch.randint(low=0, high=53, size=(B,188))
+	pos_num = torch.arange(188).repeat(x.shape[0],1)
+	out = model(x, sm, pos_num)
 
