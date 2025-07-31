@@ -1,7 +1,7 @@
 import math
 import torch
 import torch.nn as nn
-from CrossAttention import MCA
+from .CrossAttention import MCA
 
 
 

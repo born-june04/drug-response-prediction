@@ -109,7 +109,7 @@ class CustomDataset(Dataset):
         x = torch.cat((exp_x,mut_x),dim=0)
 
         y = torch.tensor(self.df["IC50"][index].astype(np.float32),dtype=torch.float32)
-        y = (y - self.ic50_min) / (self.ic50_max - self.ic50_min+1e-60)
+        y = (y - self.ic50_min) / (self.ic50_max - self.ic50_min+1e-60) ## min-max scaling
         return x,smiles_input,y
 
 
