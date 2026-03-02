@@ -99,6 +99,10 @@ class CustomDataset(Dataset):
         input_smiles, input_token = self.smiles_tokenizer(item)
         input_data = [self.vocab.start_index] + input_token + [self.vocab.end_index]
 
+        # Truncate if longer than max length
+        if len(input_data) > self.max_:
+            input_data = input_data[:self.max_]
+
         padding = [0 for _ in range(self.max_ - len(input_data))]
         input_data.extend(padding)
         smiles_input = torch.tensor(input_data).type(torch.int32)
