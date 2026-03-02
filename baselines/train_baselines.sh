@@ -7,7 +7,7 @@
 #
 # Usage: 
 #   conda activate virtual
-#   cd /home/pjja2556/june/drug-response-prediction
+#   cd <project_root>  # e.g., cd ~/june/drug-response-prediction
 #   bash baselines/train_baselines.sh
 #
 # Results will be saved to baselines/results/

@@ -1,9 +1,11 @@
+import os
 import pandas as pd
 import numpy as np
 from tqdm import trange
 import torch
 from torch.utils.data import Dataset
 
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class CustomDataset(Dataset):
@@ -15,11 +17,11 @@ class CustomDataset(Dataset):
              self.df = load
         else:
             '''Load Dataframe'''
-            ref = pd.read_csv("/home/pjja2556/june/drug-response-prediction/pancacer.csv")
-            # drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/drug_fp.csv')
-            drug = pd.read_csv('/home/pjja2556/june/drug-response-prediction/smiles/classification_input.csv')
-            gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
-            mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
+            ref = pd.read_csv(os.path.join(_BASE_DIR, "pancacer.csv"))
+            # drug = pd.read_csv(os.path.join(_BASE_DIR, 'drug_fp.csv'))
+            drug = pd.read_csv(os.path.join(_BASE_DIR, 'smiles/classification_input.csv'))
+            gex = pd.read_csv(os.path.join(_BASE_DIR, 'roku_hdm_scaled.csv'))
+            mut = pd.read_csv(os.path.join(_BASE_DIR, 'ccle_mut_beforeROKU.csv'))
 
             exp_dic = self.df_to_dic(gex,"GEX")
             mut_dic = self.df_to_dic(mut,"MUT")
