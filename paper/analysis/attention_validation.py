@@ -170,8 +170,9 @@ class AttentionValidator:
         """Get gene names from dataset"""
         # Load gene names from ROKU file
         try:
-            gex = pd.read_csv('/home/pjja2556/june/drug-response-prediction/roku_hdm_scaled.csv')
-            mut = pd.read_csv('/home/pjja2556/june/drug-response-prediction/ccle_mut_beforeROKU.csv')
+            _project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            gex = pd.read_csv(os.path.join(_project_root, 'roku_hdm_scaled.csv'))
+            mut = pd.read_csv(os.path.join(_project_root, 'ccle_mut_beforeROKU.csv'))
             # Gene names are in columns after first 3 (assuming format: col1, col2, col3, gene1, gene2, ...)
             exp_genes = gex.columns[3:].tolist()
             mut_genes = mut.columns[3:].tolist()

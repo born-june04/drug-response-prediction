@@ -1,3 +1,4 @@
+import os
 import argparse
 import torch
 import torch.nn as nn
@@ -7,7 +8,7 @@ import json
 parser = argparse.ArgumentParser(description="Deep Learning Hyper-parameter settings")
 
 #######################################################################################
-parser.add_argument("--save_path","-path", default="/home/pjja2556/june/drug-response-prediction/weights")
+parser.add_argument("--save_path","-path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "weights"))
 parser.add_argument("--num_workers", type=int, default=4)
 parser.add_argument("--world_size", type=int, default=1)
 parser.add_argument("--local_rank", type=int)

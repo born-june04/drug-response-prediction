@@ -299,7 +299,7 @@ def create_figure_e(path):
 # Create All Figures
 # ===========================
 if __name__ == "__main__":
-    path = '/home/pjja2556/june/drug-response-prediction/visualization/'
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'visualization') + '/'
     os.makedirs(path, exist_ok=True)
     
     print("Creating Figure 3: Performance Comparison...")

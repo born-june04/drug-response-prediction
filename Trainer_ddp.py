@@ -77,7 +77,7 @@ class Train(nn.Module):
         ## Model initialization & GPU Parallel
         if args.load == "yes":
             wandb_name = args.test_model
-            PATH = f"/home/pjja2556/june/drug-response-prediction/weights/{wandb_name}/{wandb_name}.pt"
+            PATH = f"{self.save_path}/{wandb_name}/{wandb_name}.pt"
             self.logger.info(f"model : {args.model} | load from : \033[41m{wandb_name}\033[0m")
             model = get_model(args).to(self.device)
             model.load_state_dict(torch.load(PATH,map_location='cpu'))
