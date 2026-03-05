@@ -33,4 +33,4 @@ Thumbs.db
 .ipynb_checkpoints/
 
 # ===== Paper (not part of codebase) =====
-paper/
+paper/visualization/
