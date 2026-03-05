@@ -6,7 +6,6 @@ __pycache__/
 
 # ===== Data files (large, download separately) =====
 data/
-*.csv
 *.pkl
 *.npy
 *.npz
@@ -22,7 +21,6 @@ outputs/
 # ===== Baselines results =====
 baselines/results/
 
-
 # ===== IDE / OS =====
 .env
 .vscode/
@@ -34,5 +32,5 @@ Thumbs.db
 *.ipynb
 .ipynb_checkpoints/
 
-# ===== Paper build artifacts =====
-paper
+# ===== Paper (not part of codebase) =====
+paper/
