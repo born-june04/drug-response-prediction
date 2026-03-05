@@ -154,12 +154,12 @@ class CosineAnnealingWarmupRestarts(_LRScheduler):
     
     def __init__(self,
                  optimizer : torch.optim.Optimizer,
-                 first_cycle_steps : int=6,
+                 first_cycle_steps : int=20,
                  cycle_mult : float = 1.5,
                  max_lr : float = 1e-03,
-                 min_lr : float = 1e-06,
-                 warmup_steps : int = 2,
-                 gamma : float = 0.9,
+                 min_lr : float = 1e-05,
+                 warmup_steps : int = 5,
+                 gamma : float = 0.95,
                  last_epoch : int = -1
         ):
         assert warmup_steps < first_cycle_steps
@@ -191,12 +191,16 @@ class CosineAnnealingWarmupRestarts(_LRScheduler):
         if self.step_in_cycle == -1:
             return self.base_lrs
         elif self.step_in_cycle < self.warmup_steps:
-            return [(self.max_lr - base_lr)*self.step_in_cycle / self.warmup_steps + base_lr for base_lr in self.base_lrs]
+            # Always use self.min_lr as the base to guarantee warmup starts from
+            # min_lr regardless of how base_lrs was initialised by the parent class.
+            return [self.min_lr + (self.max_lr - self.min_lr)
+                    * self.step_in_cycle / self.warmup_steps
+                    for _ in self.base_lrs]
         else:
-            return [base_lr + (self.max_lr - base_lr) \
-                    * (1 + math.cos(math.pi * (self.step_in_cycle-self.warmup_steps) \
+            return [self.min_lr + (self.max_lr - self.min_lr)
+                    * (1 + math.cos(math.pi * (self.step_in_cycle - self.warmup_steps)
                                     / (self.cur_cycle_steps - self.warmup_steps))) / 2
-                    for base_lr in self.base_lrs]
+                    for _ in self.base_lrs]
 
     def step(self, epoch=None):
         if epoch is None:
@@ -230,19 +234,15 @@ class CosineAnnealingWarmupRestarts(_LRScheduler):
 
 
 class total_loss(nn.Module):
-    def __init__(self):
-        super(total_loss,self).__init__()
-        
-        self.r2 = R2Score()
-        self.mape = MeanAbsolutePercentageError()
-        self.mse = nn.MSELoss()
-    
+    def __init__(self, loss_type: str = "mse", delta: float = 1.0):
+        super(total_loss, self).__init__()
+        if loss_type == "huber":
+            self.loss_fn = nn.HuberLoss(delta=delta)
+        elif loss_type == "l1":
+            self.loss_fn = nn.L1Loss()
+        else:
+            self.loss_fn = nn.MSELoss()
+
     def __call__(self, pred, target):
-        r2_score = self.r2(pred, target)
-        r2_loss = 1 - ((r2_score +1)/(1+1))
-        mape = self.mape(pred,target)
-        mse = self.mse(pred,target)
-
-        return r2_loss+mape+mse
-
+        return self.loss_fn(pred, target)
 

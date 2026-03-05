@@ -75,12 +75,16 @@ def get_scheduler(option, optimizer):
         return scheduler
 
     elif sch == "cosinewarmlr_v2":
+        # Use total epochs as one full cycle so LR never resets mid-training.
+        # warmup_steps = 5% of epochs (minimum 2).
+        total_epochs = getattr(option, "epochs", 256)
+        warmup = max(2, total_epochs // 20)
         scheduler = CosineAnnealingWarmupRestarts(optimizer=optimizer,
-                                                  first_cycle_steps=6,
-                                                  cycle_mult=1.5,
+                                                  first_cycle_steps=total_epochs,
+                                                  cycle_mult=1.0,
                                                   max_lr=option.maxlr,
                                                   min_lr=option.minlr,
-                                                  warmup_steps=2,
+                                                  warmup_steps=warmup,
                                                   gamma=option.gamma)
         return scheduler
 

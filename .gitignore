@@ -1,4 +1,38 @@
+# ===== Python =====
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# ===== Data files (large, download separately) =====
+data/
 *.csv
-*.ipynb
+*.pkl
+*.npy
+*.npz
+
+# ===== Model weights =====
 weights/
+
+# ===== Training outputs =====
+logs/
 wandb/
+outputs/
+
+# ===== Baselines results =====
+baselines/results/
+
+
+# ===== IDE / OS =====
+.env
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+
+# ===== Jupyter =====
+*.ipynb
+.ipynb_checkpoints/
+
+# ===== Paper build artifacts =====
+paper

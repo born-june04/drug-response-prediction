@@ -210,8 +210,8 @@ def main():
             test_entries.append((di, ci, row['IC50']))
     
     # Normalize
-    ic50_min, ic50_max = data['ic50_min'], data['ic50_max']
-    R_norm = normalize_ic50(R, ic50_min, ic50_max)
+    ic50_mean, ic50_std = data['ic50_mean'], data['ic50_std']
+    R_norm = normalize_ic50(R, ic50_mean, ic50_std)
     
     print(f"  Response matrix: {R.shape}")
     print(f"  Train entries: {len(train_entries)}")
@@ -256,7 +256,7 @@ def main():
     # 6. Evaluate on test set
     print("\n[6/6] Evaluating...")
     R_pred_norm = model.predict()
-    R_pred = denormalize_ic50(R_pred_norm, ic50_min, ic50_max)
+    R_pred = denormalize_ic50(R_pred_norm, ic50_mean, ic50_std)
     
     y_true = []
     y_pred = []

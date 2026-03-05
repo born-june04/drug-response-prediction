@@ -12,6 +12,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingWarmRestarts
 from torch.utils.data import Dataset, DataLoader
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -198,9 +199,9 @@ def evaluate(model, loader, device, ic50_min, ic50_max):
 
 def main():
     parser = argparse.ArgumentParser(description='DeepTTA Baseline')
-    parser.add_argument('--epochs', type=int, default=100)
+    parser.add_argument('--epochs', type=int, default=2048)
     parser.add_argument('--batch_size', type=int, default=256)
-    parser.add_argument('--lr', type=float, default=1e-4)
+    parser.add_argument('--lr', type=float, default=1e-3)
     parser.add_argument('--d_model', type=int, default=128)
     parser.add_argument('--nhead', type=int, default=4)
     parser.add_argument('--num_layers', type=int, default=4)
@@ -253,14 +254,14 @@ def main():
     total_params = sum(p.numel() for p in model.parameters())
     print(f"  Total parameters: {total_params:,}")
     
-    optimizer = optim.Adam(model.parameters(), lr=args.lr)
-    scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=10, factor=0.5)
+    optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    scheduler = CosineAnnealingWarmRestarts(optimizer, T_0=5, T_mult=2, eta_min=1e-7)
     criterion = nn.MSELoss()
     
     # Train
     print("\n[4/4] Training...")
     best_val_loss = float('inf')
-    patience = 20
+    patience = 50
     patience_counter = 0
     
     for epoch in range(args.epochs):
@@ -277,7 +278,7 @@ def main():
                 val_loss += criterion(pred, y).item() * len(y)
                 n += len(y)
         val_loss /= n
-        scheduler.step(val_loss)
+        scheduler.step()
         
         if epoch % 5 == 0:
             print(f"  Epoch {epoch:3d}/{args.epochs} | Train Loss: {train_loss:.6f} | Val Loss: {val_loss:.6f}")

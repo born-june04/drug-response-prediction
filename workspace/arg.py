@@ -8,7 +8,7 @@ import json
 parser = argparse.ArgumentParser(description="Deep Learning Hyper-parameter settings")
 
 #######################################################################################
-parser.add_argument("--save_path","-path", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "weights"))
+parser.add_argument("--save_path","-path", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "weights"))
 parser.add_argument("--num_workers", type=int, default=4)
 parser.add_argument("--world_size", type=int, default=1)
 parser.add_argument("--local_rank", type=int)
@@ -16,7 +16,7 @@ parser.add_argument("--global_rank", type=int, default=0)
 parser.add_argument("--distributed", type=int, default=0)
 parser.add_argument("--wandb", type=str, default="no")
 parser.add_argument("--load", type=str, default="yes")
-parser.add_argument("--test_model", type=str, default="summer-firebrand-75")
+parser.add_argument("--test_model", type=str, default="best_model")
 #######################################################################################
 parser.add_argument("--batch_size","-bs", type=int, default=8)
 parser.add_argument("--ts_batch_size","-ts", type=int, default=8)

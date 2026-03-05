@@ -15,7 +15,9 @@ def main():
     results_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results')
     
     models = {
+        'Ridge': 'ridge_results.npz',
         'WGRMF': 'wgrmf_results.npz',
+        'Simple MLP': 'mlp_results.npz',
         'GraphDRP': 'graphdrp_results.npz',
         'DeepTTA': 'deeptta_results.npz',
     }

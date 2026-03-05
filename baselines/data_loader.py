@@ -52,6 +52,8 @@ def load_data(csv_path=None):
     
     ic50_min = df['IC50'].min()
     ic50_max = df['IC50'].max()
+    ic50_mean = df['IC50'].mean()
+    ic50_std = df['IC50'].std()
     
     return {
         'df': df,
@@ -61,6 +63,8 @@ def load_data(csv_path=None):
         'drug_smiles': drug_smiles,
         'ic50_min': ic50_min,
         'ic50_max': ic50_max,
+        'ic50_mean': ic50_mean,
+        'ic50_std': ic50_std,
     }
 
 
@@ -102,14 +106,14 @@ def build_mutation_matrix(df):
         raise FileNotFoundError(f"Mutation file not found: {mut_path}")
 
 
-def normalize_ic50(ic50, ic50_min, ic50_max):
-    """Min-max normalize IC50 values (same as our model)."""
-    return (ic50 - ic50_min) / (ic50_max - ic50_min + 1e-60)
+def normalize_ic50(ic50, ic50_mean, ic50_std):
+    """Z-score standardization of IC50 values."""
+    return (ic50 - ic50_mean) / (ic50_std + 1e-60)
 
 
-def denormalize_ic50(y_norm, ic50_min, ic50_max):
-    """Reverse min-max normalization."""
-    return y_norm * (ic50_max - ic50_min + 1e-60) + ic50_min
+def denormalize_ic50(y_norm, ic50_mean, ic50_std):
+    """Reverse z-score standardization."""
+    return y_norm * (ic50_std + 1e-60) + ic50_mean
 
 
 def compute_metrics(y_true, y_pred):

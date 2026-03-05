@@ -13,6 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingWarmRestarts
 from torch.utils.data import Dataset, DataLoader
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -97,9 +98,9 @@ def _fallback_graph(smiles, max_atoms=100):
 # Dataset
 # ============================================================================
 class GraphDRPDataset(Dataset):
-    def __init__(self, df, exp_dic, mut_dic, drug_graphs, ic50_min, ic50_max):
-        self.ic50_min = ic50_min
-        self.ic50_max = ic50_max
+    def __init__(self, df, exp_dic, mut_dic, drug_graphs, ic50_mean, ic50_std):
+        self.ic50_mean = ic50_mean
+        self.ic50_std = ic50_std
         
         self.data = []
         for _, row in df.iterrows():
@@ -119,7 +120,7 @@ class GraphDRPDataset(Dataset):
     
     def __getitem__(self, idx):
         node_feat, adj, n_atoms, cell_feat, ic50 = self.data[idx]
-        y = normalize_ic50(ic50, self.ic50_min, self.ic50_max)
+        y = normalize_ic50(ic50, self.ic50_mean, self.ic50_std)
         return (torch.tensor(node_feat), torch.tensor(adj),
                 torch.tensor(n_atoms), torch.tensor(cell_feat),
                 torch.tensor(y, dtype=torch.float32))
@@ -233,7 +234,7 @@ def train_epoch(model, loader, optimizer, criterion, device):
     return total_loss / n
 
 
-def evaluate(model, loader, device, ic50_min, ic50_max):
+def evaluate(model, loader, device, ic50_mean, ic50_std):
     model.eval()
     y_true_all, y_pred_all = [], []
     with torch.no_grad():
@@ -244,8 +245,8 @@ def evaluate(model, loader, device, ic50_min, ic50_max):
             cell_feat = cell_feat.to(device)
             
             pred = model(node_feat, adj, n_atoms, cell_feat)
-            y_true = denormalize_ic50(y.numpy(), ic50_min, ic50_max)
-            y_pred = denormalize_ic50(pred.cpu().numpy(), ic50_min, ic50_max)
+            y_true = denormalize_ic50(y.numpy(), ic50_mean, ic50_std)
+            y_pred = denormalize_ic50(pred.cpu().numpy(), ic50_mean, ic50_std)
             y_true_all.extend(y_true)
             y_pred_all.extend(y_pred)
     return np.array(y_true_all), np.array(y_pred_all)
@@ -253,9 +254,9 @@ def evaluate(model, loader, device, ic50_min, ic50_max):
 
 def main():
     parser = argparse.ArgumentParser(description='GraphDRP Baseline')
-    parser.add_argument('--epochs', type=int, default=100)
+    parser.add_argument('--epochs', type=int, default=2048)
     parser.add_argument('--batch_size', type=int, default=128)
-    parser.add_argument('--lr', type=float, default=1e-4)
+    parser.add_argument('--lr', type=float, default=1e-3)
     parser.add_argument('--hidden_dim', type=int, default=256)
     parser.add_argument('--gcn_layers', type=int, default=3)
     parser.add_argument('--gcn_dim', type=int, default=128)
@@ -290,9 +291,9 @@ def main():
     
     # Build datasets
     print("\n[3/5] Building datasets...")
-    train_ds = GraphDRPDataset(data['train'], exp_dic, mut_dic, drug_graphs, data['ic50_min'], data['ic50_max'])
-    val_ds = GraphDRPDataset(data['val'], exp_dic, mut_dic, drug_graphs, data['ic50_min'], data['ic50_max'])
-    test_ds = GraphDRPDataset(data['test'], exp_dic, mut_dic, drug_graphs, data['ic50_min'], data['ic50_max'])
+    train_ds = GraphDRPDataset(data['train'], exp_dic, mut_dic, drug_graphs, data['ic50_mean'], data['ic50_std'])
+    val_ds = GraphDRPDataset(data['val'], exp_dic, mut_dic, drug_graphs, data['ic50_mean'], data['ic50_std'])
+    test_ds = GraphDRPDataset(data['test'], exp_dic, mut_dic, drug_graphs, data['ic50_mean'], data['ic50_std'])
     
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=4)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=4)
@@ -313,8 +314,8 @@ def main():
     total_params = sum(p.numel() for p in model.parameters())
     print(f"  Total parameters: {total_params:,}")
     
-    optimizer = optim.Adam(model.parameters(), lr=args.lr)
-    scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, patience=10, factor=0.5)
+    optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    scheduler = CosineAnnealingWarmRestarts(optimizer, T_0=5, T_mult=2, eta_min=1e-7)
     criterion = nn.MSELoss()
     
     # Train
@@ -323,7 +324,7 @@ def main():
     os.makedirs(results_dir, exist_ok=True)
     
     best_val_loss = float('inf')
-    patience = 20
+    patience = 50
     patience_counter = 0
     
     for epoch in range(args.epochs):
@@ -343,7 +344,7 @@ def main():
                 val_loss += criterion(pred, y).item() * len(y)
                 n += len(y)
         val_loss /= n
-        scheduler.step(val_loss)
+        scheduler.step()
         
         if epoch % 5 == 0:
             print(f"  Epoch {epoch:3d}/{args.epochs} | Train Loss: {train_loss:.6f} | Val Loss: {val_loss:.6f}")
@@ -360,7 +361,7 @@ def main():
     
     # Evaluate
     model.load_state_dict(torch.load(os.path.join(results_dir, 'graphdrp_best.pt')))
-    y_true, y_pred = evaluate(model, test_loader, device, data['ic50_min'], data['ic50_max'])
+    y_true, y_pred = evaluate(model, test_loader, device, data['ic50_mean'], data['ic50_std'])
     
     metrics = compute_metrics(y_true, y_pred)
     print_metrics("GraphDRP", metrics)

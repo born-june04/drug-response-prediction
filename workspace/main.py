@@ -1,8 +1,17 @@
-from Trainer_ddp import Train
+import os
+import sys
+
+# Add project root to path so utils/, networks/ are importable from workspace/
+_WORKSPACE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_WORKSPACE)
+for _p in [_WORKSPACE, _ROOT]:
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from Trainer import Train
 from utils.utils import logger_setting
 import torch
 import torch.distributed as dist
-import os
 from arg import get_args
 import time
 

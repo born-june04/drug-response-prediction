@@ -1,10 +1,11 @@
 %%%%%%%% Bioinformatics (Oxford) Submission %%%%%%%%%%%%%%%%%%
-\documentclass[12pt]{article}
+\documentclass[10pt]{article}
 
 % --- Packages ---
 \usepackage[a4paper, margin=1in]{geometry}
 \usepackage{microtype}
 \usepackage{graphicx}
+\usepackage{svg}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{booktabs}
@@ -40,18 +41,18 @@ Younhee Ko$^{2,*}$ \\[0.5em]
 \begin{abstract}
 \noindent
 \textbf{Motivation:}
-Accurate prediction of anticancer drug response from molecular profiles is a central goal of precision oncology. Although recent deep learning models achieve strong predictive performance, they typically ignore tissue-specific gene expression patterns and rely on post-hoc explanation methods for interpretability. This design choice overlooks a key biological principle---drug--gene interactions are inherently tissue-dependent---and limits clinical utility by providing explanations that are not intrinsic to the model's decision process.
+Accurate prediction of anticancer drug response from molecular profiles is central to precision oncology. Existing deep learning models typically ignore tissue-specific gene expression patterns and rely on post-hoc explanation methods, limiting biological insight and clinical utility.
 
 \textbf{Results:}
-We propose a tissue-aware framework for drug response prediction that integrates tissue-specific gene weighting with cross-attention--based multimodal learning. Tissue-specific gene importance is identified using the ROKU algorithm and applied to cancer cell line expression profiles, suppressing ubiquitous housekeeping genes while emphasizing biologically relevant tissue-preferential signals. Drug molecular representations and tissue-weighted genomic features are fused via cross-attention, yielding gene-importance rankings as inherent model outputs rather than post-hoc attributions. On GDSC pharmacogenomic benchmarks (111{,}592 drug--cell line pairs, 209 drugs, 699 cell lines), the model achieves robust predictive performance ($R^2 = 0.917 \pm 0.004$) with a 77.5\% reduction in mean squared error compared to strong baselines. Attention-derived gene rankings show significant overlap with known drug targets (average 73\% across 20 compounds, with 100\% target recovery for well-characterized drugs), cancer-related pathways (KEGG pathway enrichment, $p < 10^{-8}$), and literature-supported drug--gene associations (Pearson $r = 0.68$, $p < 0.001$), providing quantitative biological validation. Tissue-specific performance patterns align with established pharmacological principles (ANOVA $F = 88.0$, $p < 10^{-114}$), demonstrating that the model captures meaningful biological structure.
+We propose a tissue-aware framework integrating tissue-specific gene weighting with cross-attention--based multimodal learning. Tissue-specific importance scores derived via the ROKU algorithm suppress housekeeping genes while emphasizing tissue-preferential signals. On GDSC benchmarks (114{,}215 pairs, 181 drugs, 682 cell lines), the model achieves $R^2$ = 0.947 (Pearson $r$ = 0.977), outperforming all reproduced baselines by a wide margin ($\Delta R^2 \geq 0.132$). Input saliency analysis recovers known drug response determinants (e.g., BRAF at rank \#2 of 35{,}830 genes for Dabrafenib; $p < 10^{-4}$), reveals mechanism-based drug clustering ($p = 3.1 \times 10^{-4}$), and shows significant correlation with literature co-occurrence ($r = 0.41$, $p = 0.009$).
 
-\textbf{Availability:}
-Code and processed data will be released upon publication.
+\textbf{Availability and Implementation:}
+Implemented in Python using PyTorch. Source code and trained models are freely available at \url{https://github.com/june0604/drug-response-prediction}. Processed data are available at Zenodo (DOI to be assigned upon acceptance).
 
 \textbf{Contact:}
 \texttt{younko@hufs.ac.kr}
 
-\textbf{Supplementary information:}
+\textbf{Supplementary Information:}
 Supplementary material is available at \textit{Bioinformatics} online.
 \end{abstract}
 
@@ -60,34 +61,26 @@ Supplementary material is available at \textit{Bioinformatics} online.
 \section{Introduction}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-Accurate prediction of anticancer drug response from molecular profiles remains a major challenge in precision oncology \citep{schwartzberg_precision_2017,marquart_estimation_2018}. Large-scale pharmacogenomic resources such as CCLE and GDSC have enabled systematic modeling of drug sensitivity by pairing cancer cell lines with high-throughput drug screening data \citep{barretina_cancer_2012,garnett_systematic_2012}. Building on these datasets, numerous computational approaches---particularly deep learning models---have improved predictive performance by leveraging expressive molecular representations and flexible neural architectures \citep{adam_machine_2020,partin_deep_2023,liu_deepcdr_2020,nguyen_graph_2022,jiang_deeptta_2022,chen_hi-geomvp_2024}. Despite these advances, their contribution to mechanistic understanding and clinical utility remains limited.
+Accurate prediction of anticancer drug response from molecular profiles remains a major challenge in precision oncology \citep{schwartzberg_precision_2017,marquart_estimation_2018}. Large-scale pharmacogenomic resources such as CCLE and GDSC have enabled systematic modeling of drug sensitivity by pairing cancer cell lines with high-throughput drug screening data \citep{barretina_cancer_2012,garnett_systematic_2012}. Building on these datasets, deep learning models have improved predictive performance by leveraging expressive molecular representations and flexible neural architectures \citep{adam_machine_2020,partin_deep_2023,liu_deepcdr_2020,nguyen_graph_2022,jiang_deeptta_2022,chen_hi-geomvp_2024}. Despite these advances, two fundamental limitations persist: the lack of explicit tissue modeling and the reliance on post-hoc explanation methods.
 
-A key limitation of existing approaches is the implicit assumption that gene expression can be treated as a tissue-agnostic feature space. In reality, gene expression and regulatory mechanisms are strongly tissue-dependent. The same gene can exhibit markedly distinct expression patterns and functional relevance across tissues, directly influencing drug targets, pathway activity, and downstream response. Consequently, genes that are ubiquitously expressed across tissues often provide limited discriminative signal for drug response, while tissue-preferentially expressed genes can clinically influence sensitivity or resistance in specific cancer types. Models that ignore this structure implicitly introduce noise from housekeeping genes and dilute biologically meaningful signals, limiting both predictive accuracy and interpretability. Incorporating tissue context is therefore not merely a biological intuition, but a structural requirement for learning meaningful drug--gene relationships.
+Existing approaches implicitly assume that gene expression can be treated as a tissue-agnostic feature space. In reality, the same gene can exhibit markedly distinct expression patterns and functional relevance across tissues, directly influencing drug targets, pathway activity, and downstream response. Models that ignore this structure introduce noise from housekeeping genes and dilute tissue-preferential signals that are critical determinants of sensitivity or resistance. Incorporating tissue context is therefore a structural requirement for learning meaningful drug--gene relationships, not merely a biological intuition.
 
-In parallel, the increasing reliance on black-box architectures has widened the interpretability gap \citep{partin_deep_2023}. Many state-of-the-art models rely on post-hoc attribution methods to explain prediction. Such approaches are often computationally expensive and may not provide fidelity to the model's true internal reasoning. In translational and clinical contexts, where mechanistic understanding informs biomarker discovery and therapeutic strategy, retrospective explanations are insufficient. Interpretability must instead arise from model design and training objectives \citep{koras_interpretable_2021}.
+The interpretability gap compounds this problem. Most state-of-the-art models rely on post-hoc attribution methods that are computationally expensive and may not faithfully reflect the model's internal reasoning \citep{partin_deep_2023}. In translational contexts, where mechanistic understanding informs biomarker discovery and therapeutic strategy, interpretability must instead arise from model design \citep{koras_interpretable_2021}.
 
-These two limitations---lack of tissue awareness and reliance on post-hoc interpretation---are closely related. When tissue context is not explicitly modeled, learned representations conflate ubiquitous and tissue-specific signals, making biological interpretation difficult. Conversely, a model that explicitly encodes tissue-specific structure can yield representations that are both more predictive and inherently interpretable. This motivates a modeling framework in which biological structure is incorporated directly into the learning process.
+To address these limitations, we propose a framework that explicitly integrates tissue-specific gene importance with inherent interpretability. Tissue-specific gene weights derived via the ROKU (Rank of Outlier in K-statistics) algorithm systematically downweight broadly expressed genes while prioritizing tissue-preferential signals. These tissue-aware genomic representations are integrated with molecular drug features through a cross-attention mechanism that models drug--gene interactions and produces gene-importance rankings as part of the prediction process.
 
-In this study, we propose a biologically grounded framework for drug response prediction that explicitly integrates tissue-specific gene importance with inherent interpretability. Tissue-specific gene weights are derived from population-level expression data using a statistically principled approach, enabling systematic downweighting of broadly expressed genes and prioritization of tissue-preferential signals. These tissue-aware genomic representations are integrated with molecular drug features through a cross-attention mechanism that explicitly models drug--gene interactions. Importantly, this architecture produces gene-importance rankings as part of the prediction process, eliminating the need for post-hoc explanation methods.
-
-Our contributions are threefold. First, we demonstrate that tissue-specific gene weighting substantially improves predictive performance, highlighting tissue context as a primary modeling factor. Second, we show that cross-attention enables inherent interpretability by directly capturing drug--gene interaction. Third, we provide quantitative biological validation of the resulting gene-importance rankings and show that tissue-specific performance patterns are consistent with established pharmacological principles. Together, these results indicate that integrating biological structure into the model design can improve predictive accuracy while providing mechanistic transparency essential for clinical translation.
+Our contributions are threefold. First, we demonstrate that tissue-specific gene weighting substantially improves predictive performance, highlighting tissue context as a primary modeling factor. Second, we show that cross-attention enables inherent interpretability by directly capturing drug--gene interactions. Third, we provide quantitative biological validation of the resulting gene-importance rankings through drug response biomarker recovery, mechanism-based clustering, and tissue-specific saliency analysis.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Related Work}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-Computational approaches for anticancer drug response prediction have evolved alongside the growth of large-scale pharmacogenomic resources, such as cancer cell line panels paired with systematic drug screening. Early studies primarily relied on traditional machine learning methods, including regularized linear regression and kernel-based approaches, to associate baseline gene expression with drug sensitivity \citep{geeleher_clinical_2014}. These approaches demonstrated that genomic features contain predictive information for therapeutic response and provided an initial foundation for data-driven precision oncology. However, their reliance on linear assumptions limited their ability to capture complex drug--gene interactions.
+Computational approaches for anticancer drug response prediction have evolved alongside the growth of large-scale pharmacogenomic resources. Early studies relied on traditional machine learning methods, including regularized linear regression and kernel-based approaches \citep{geeleher_clinical_2014}, demonstrating that genomic features contain predictive information but limited by linear assumptions. Matrix factorization--based methods \citep{gonen_drug_2014,wang_improved_2017} improved robustness by leveraging similarity structure between drugs and cell lines, but remain limited by their linear structure and treat genomic features uniformly across tissues.
 
-Matrix factorization--based methods extended this framework by incorporating similarity structure between drugs and cell lines \citep{gonen_drug_2014,wang_improved_2017}. By leveraging shared patterns across compounds or biological contexts, these approaches improved robustness and generalization compared with purely gene-based models. Nevertheless, matrix factorization remains limited by their linear structure and treats genomic features uniformly across tissues. As a result, tissue-dependent mechanisms in drug response are not explicitly modeled.
+Deep learning enabled modeling of non-linear relationships in high-dimensional pharmacogenomic data. Autoencoder-based architectures \citep{koras_interpretable_2021,chang_cancer_2018} and attention-based designs \citep{su_srdfm_2022} improved predictive accuracy, but most models process gene expression without explicitly encoding tissue context. Graph neural network--based approaches \citep{nguyen_graph_2022,kim_graph_2021,liu_deepcdr_2020} incorporated structured biological knowledge such as molecular graphs, achieving competitive performance but with interpretability often limited to post-hoc analysis. Transformer-based models \citep{jiang_deeptta_2022} learn drug representations directly from SMILES sequences, and recent hierarchical architectures \citep{chen_hi-geomvp_2024} combine multi-level molecular representations for improved accuracy, yet tissue-specific gene expression patterns remain implicitly modeled.
 
-The adoption of deep learning enabled modeling of non-linear relationships in high-dimensional pharmacogenomic data. Autoencoder-based architectures learned compact representations of genomic and chemical features, and improved predictive accuracy over traditional models \citep{koras_interpretable_2021,chang_cancer_2018}. Subsequent studies explored more expressive network designs, including siamese architectures and attention mechanisms to capture drug-specific gene relevance \citep{su_srdfm_2022}. Despite these developments, most deep learning models process gene expression profiles without explicitly encoding tissue context, assuming that genomic features are equally informative in all biological contexts.
-
-Graph neural network--based approaches incorporated structured biological knowledge, such as molecular graphs or protein--protein interaction networks \citep{nguyen_graph_2022,kim_graph_2021,liu_deepcdr_2020}. These models improved representation learning for drugs and cell lines and achieved competitive performance on benchmark datasets. However, their performance can strongly depend on graph construction strategies, and interpretability often relies on post-hoc analysis rather than model design. Transformer-based models have been introduced to learn drug representations directly from SMILES sequences using attention mechanisms \citep{jiang_deeptta_2022}. Although these architectures achieve strong predictive performance, tissue context is still not considered in genomic processing.
-
-More recent hierarchical and geometry-enhanced architectures combine multi-level molecular representations with advanced neural architectures to improve predictive accuracy \citep{chen_hi-geomvp_2024}. Although these models achieve strong performance, they function as predictive models with limited interpretability. Moreover, tissue-specific gene expression patterns are often modeled implicitly rather than incorporated as an explicit structural component.
-
-In contrast to prior approaches, our framework focuses on integrating biological structure directly into the model. By explicitly incorporating tissue-specific gene weighting and modeling drug--gene interactions through cross-attention, we address two persistent limitations in existing methods: the lack of explicit tissue modeling and the reliance on post-hoc interpretability. This design aims to maintain competitive predictive performance while providing inherent and biological interpretability.
+In contrast, our framework explicitly incorporates tissue-specific gene weighting and models drug--gene interactions through cross-attention, providing both tissue awareness and inherent interpretability within a unified architecture.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -98,68 +91,56 @@ In contrast to prior approaches, our framework focuses on integrating biological
 
 We address the problem of predicting anticancer drug response from drug--cell line pairs. Each sample consists of a molecular representation of a drug and genomic features of a cancer cell line, with drug response quantified as the natural logarithm of the half-maximal inhibitory concentration (ln(IC$_{50}$)). For each cell line, genomic profiles consist of gene expression and somatic mutation features. Each drug is represented by its molecular structure. The objective is to learn a function that maps these heterogeneous inputs to a continuous drug response value, while providing mechanistically interpretable insights through drug--gene interactions.
 
-Our framework integrates three data sources: (i) gene expression and mutation profiles from large-scale cancer cell line datasets, (ii) drug response measurements from high-throughput screening experiments, and (iii) population-level tissue expression profiles from normal tissues. Tissue expression data are used to identify tissue-specific gene weights, which are applied to construct tissue-aware genomic representations. These representations are then combined with molecular drug features through a unified predictive model.
+Our framework integrates three data sources: (i) gene expression and mutation profiles from large-scale cancer cell line datasets, (ii) drug response measurements from high-throughput screening experiments, and (iii) population-level tissue expression profiles from normal tissues. Tissue expression data are used to identify tissue-specific gene weights, which are applied to construct tissue-aware genomic representations. These representations are then combined with molecular drug features through a unified predictive model. An overview of the proposed framework is shown in Figure~\ref{fig:overview}.
+
+\begin{figure}[!htb]
+\centering
+\includesvg[width=0.9\columnwidth]{figures/Figure_1_overview}
+\caption{Overview of the proposed tissue-aware drug response prediction framework. Tissue-specific gene weights derived via ROKU are applied to cancer cell line expression profiles, encoded into gene tokens, and integrated with transformer-derived drug embeddings through cross-attention.}
+% Alt text: Schematic diagram showing the framework architecture with three main components: tissue-specific gene weighting via ROKU applied to cell line expression, drug SMILES encoding via a transformer, and cross-attention integration producing response prediction and gene-importance rankings.
+\label{fig:overview}
+\end{figure}
 
 \subsubsection{Dataset}
-We used the Genomics of Drug Sensitivity in Cancer (GDSC1) dataset \citep{iorio_landscape_2016}, which pairs cancer cell lines with systematic high-throughput drug screening results. The original GDSC1 dataset contains 333{,}291 drug--cell line pairs spanning 403 drugs. After preprocessing, the dataset was filtered to retain only entries where (i)~the drug could be mapped to a canonical SMILES representation via PubChem, and (ii)~the corresponding cell line had both gene expression and mutation profiles available. Of the 403 drugs, 209 were successfully mapped to SMILES; the remaining compounds correspond to internal screening identifiers or proprietary codes that could not be resolved to public chemical structures. After applying all filters, the final dataset comprises 111{,}592 drug--cell line pairs spanning 209 drugs and 699 cancer cell lines across 13 tissue types (Table~\ref{tab:tissue}). Gene expression profiles were obtained from the Cancer Cell Line Encyclopedia (CCLE) \citep{barretina_cancer_2012} as log$_2$(TPM + 1)-normalized RNA-seq measurements. Somatic mutation profiles were encoded as binary indicators denoting the presence of nonsynonymous variants. The combined genomic feature vector has a dimensionality of 35{,}830. Data were randomly split into training (80\%), validation (10\%), and test (10\%) sets with a fixed random seed to ensure reproducibility.
+We used the Genomics of Drug Sensitivity in Cancer (GDSC1) dataset \citep{iorio_landscape_2016}, which pairs cancer cell lines with systematic high-throughput drug screening results. The original GDSC1 dataset contains 333{,}292 drug--cell line pairs spanning 378 drugs. After preprocessing, the dataset was filtered to retain only entries where (i)~the drug could be mapped to a canonical SMILES representation via PubChem, and (ii)~the corresponding cell line had both gene expression and mutation profiles available. Of the 378 drugs, 209 were mapped to SMILES representations; of these, 181 had matching entries in both the drug response and genomic databases. The remaining compounds correspond to internal screening identifiers or proprietary codes that could not be resolved. After applying all filters, the final dataset comprises 114{,}215 drug--cell line pairs spanning 181 drugs and 682 cancer cell lines across 13 tissue types (Table~\ref{tab:tissue}). Gene expression profiles were obtained from the Cancer Cell Line Encyclopedia (CCLE) \citep{barretina_cancer_2012} as log$_2$(TPM + 1)-normalized RNA-seq measurements. Somatic mutation profiles were encoded as binary indicators denoting the presence of nonsynonymous variants. The combined genomic feature vector has a dimensionality of 35{,}830. Data were randomly split into training (80\%), validation (10\%), and test (10\%) sets at the drug--cell line pair level with a fixed random seed to ensure reproducibility. We note that this pair-level splitting allows the same drug or cell line to appear in both training and test sets, which corresponds to a transductive evaluation setting commonly adopted in prior work \citep{nguyen_graph_2022,liu_deepcdr_2020}. This setting evaluates the model's ability to predict responses for known drugs and cell lines in new combinations, rather than generalization to entirely unseen drugs or cell lines.
 
 \subsection{Genomic Features and Tissue-Specific Gene Weighting}
 
 Gene expression profiles are represented as log$_2$(TPM + 1)-normalized RNA-seq measurements, and somatic mutation profiles are encoded as binary indicators denoting the presence of nonsynonymous variants. A key challenge in modeling such genomic features is that genes are not equally informative across tissues: ubiquitously expressed housekeeping genes often dominate expression variance but contribute limited discriminative signal for drug response, whereas tissue-preferentially expressed genes can be critical determinants of sensitivity or resistance.
 
-To explicitly encode tissue context, we derive tissue-specific gene importance scores using the ROKU (Rank of Outlier in K-statistics) algorithm \citep{kadota_roku_2006} applied to population-level expression data from normal tissues. ROKU quantifies tissue specificity by combining robust normalization, entropy-based ranking, and outlier detection to identify genes whose expression is preferentially elevated in specific tissues. The resulting tissue-specificity scores are normalized and used to construct tissue-specific weight vectors, one per tissue type.
+To explicitly encode tissue context, we derive tissue-specific gene importance scores using the ROKU (Rank of Outlier in K-statistics) algorithm \citep{kadota_roku_2006} applied to population-level expression data from the Genotype-Tissue Expression (GTEx) project \citep{gtex_consortium_2020}, which provides RNA-seq profiles across 54 normal human tissue types. ROKU quantifies tissue specificity by combining robust normalization, entropy-based ranking, and outlier detection to identify genes whose expression is preferentially elevated in specific tissues. The resulting tissue-specificity scores are normalized and used to construct tissue-specific weight vectors, one per tissue type.
 
 For each cancer cell line, the corresponding tissue label determines the gene weight vector applied to its expression profile via element-wise multiplication. This operation preserves the full dimensionality of the gene expression space while systematically downweighting ubiquitous genes and emphasizing tissue-preferential signals. Importantly, this approach does not perform hard feature selection; instead, it provides a continuous reweighting that can be seamlessly integrated into downstream neural architectures.
 
 \subsection{Drug Representation}
 
-Drugs are represented using their molecular structures encoded as SMILES strings \citep{kim_pubchem_2023}. Each SMILES sequence is tokenized using a chemistry-aware vocabulary of 48 tokens and processed by a transformer-based encoder \citep{devlin_bert_2018} to generate contextualized molecular embeddings with a maximum sequence length of 188 tokens. Compared with traditional fingerprint-based representations, this approach allows the model to learn structural patterns directly from molecular sequence.
+Drugs are represented using their molecular structures encoded as SMILES strings \citep{kim_pubchem_2023}. Each SMILES sequence is tokenized using a chemistry-aware vocabulary of 53 tokens and processed by a transformer encoder \citep{devlin_bert_2018} trained from scratch on the GDSC drug set. The encoder stacks 2 transformer blocks, each containing a 2-layer \texttt{TransformerEncoder} with 4 attention heads, a hidden and feedforward dimension of 256, and a dropout rate of 0.1 (4 transformer layers total). The maximum input sequence length is 188 tokens. Compared with fixed fingerprint-based representations, this approach allows the model to learn structural patterns directly from molecular sequence without relying on pretrained chemical embeddings.
 
-The transformer encoder outputs a sequence of latent embeddings corresponding to SMILES tokens, which are aggregated into a fixed-dimensional drug representation through pooling. This embedding serves as the drug-specific input to the multimodal integration stage, enabling flexible interaction with genomic features.
+The transformer encoder outputs a sequence of latent embeddings corresponding to SMILES tokens, which are aggregated into a fixed-dimensional drug representation through average pooling.
 
 \subsection{Cross-Attention--Based Multimodal Integration}
 
 To model interactions between drugs and tissue-aware genomic features, we employ a multi-head cross-attention (MCA) mechanism that explicitly captures drug--gene relationships. Unlike concatenation-based fusion strategies, which merge modalities without exposing interaction structure, cross-attention computes interaction weights that directly reflect the relevance of genomic features to a given drug.
 
-In our framework, genomic features are first encoded into a latent representation $\mathbf{g} \in \mathbb{R}^{d}$ using a multi-layer perceptron (MLP) with architecture $35{,}830 \rightarrow 2{,}048 \rightarrow 1{,}024 \rightarrow 512 \rightarrow 256$, where each layer consists of a linear transformation followed by instance normalization and GELU activation. The drug embedding $\mathbf{d} \in \mathbb{R}^{d_{\text{drug}}}$ serves as the query, while the genomic embedding serves as both key and value. The cross-attention operation is defined as:
+In our framework, genomic features are encoded into a sequence of $K = 16$ gene tokens using a two-layer projection ($35{,}830 \rightarrow 512 \rightarrow K \times 256$), where each token represents a learned gene group. We selected $K = 16$ based on ablation over $K \in \{4, 8, 16\}$; $K = 16$ yielded the best balance between representational capacity and overfitting risk. The drug embedding $\mathbf{d} \in \mathbb{R}^{d}$, obtained by average-pooling the SMILES transformer output, serves as the query, while the gene tokens serve as both key and value. The cross-attention operation is defined as:
 \begin{equation}
 \text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}}\right)\mathbf{V}
 \label{eq:attention}
 \end{equation}
 where $\mathbf{Q} = W_Q \mathbf{d}$, $\mathbf{K} = W_K \mathbf{g}$, $\mathbf{V} = W_V \mathbf{g}$ are linear projections of the drug and genomic embeddings, respectively, $d_k$ is the dimensionality of each attention head, and $W_Q$, $W_K$, $W_V$ are learnable weight matrices. We use multi-head attention with $h = 4$ heads and a projection dimension of $d = 256$, enabling the model to attend to different aspects of drug--gene interactions simultaneously.
 
-The resulting attention weights quantify the contribution of genomic dimensions to the drug response prediction in a drug-specific manner. Crucially, these attention weights are computed as part of the forward pass during prediction and are therefore inherent to the model's decision process. As a result, the model produces gene-importance rankings as natural byproducts of prediction, rather than relying on post-hoc attribution methods. This design links interpretability to the model architecture and training process.
+The resulting attention weights quantify the contribution of each gene token to the drug response prediction in a drug-specific manner. Crucially, these attention weights are computed as part of the forward pass during prediction and are therefore inherent to the model's decision process. Because cross-attention operates on $K = 16$ gene tokens rather than individual genes, we obtain gene-level importance scores through input saliency: the gradient of the predicted IC$_{50}$ with respect to each input gene expression value, $|\partial \hat{y} / \partial x_j|$. This end-to-end approach captures the full influence of each gene on the prediction, including its modulation by the drug-specific cross-attention mechanism. The result is a 35{,}830-dimensional gene-importance vector per drug--sample pair, enabling gene-level interpretation while maintaining the computational efficiency of token-level attention.
 
 \subsection{Model Training and Evaluation}
 
-The model is trained to minimize mean squared error between predicted and observed ln(IC$_{50}$) values using the Adam optimizer \citep{loshchilov_decoupled_2017} with a learning rate of $10^{-3}$, weight decay of $10^{-4}$, and a cosine annealing learning rate schedule with warm restarts. Training is performed with a batch size of 64 for up to 2{,}048 epochs with early stopping (patience = 10 epochs based on validation loss). Data are split into training (80\%), validation (10\%), and test (10\%) sets to ensure unbiased performance evaluation.
+The model is trained to minimize the Huber loss (smooth L1) between predicted and observed ln(IC$_{50}$) values using the AdamW optimizer \citep{loshchilov_decoupled_2017} with a learning rate of $10^{-3}$, weight decay of $10^{-4}$, and a cosine annealing learning rate schedule. Training is performed with a batch size of 64 for up to 256 epochs with early stopping (patience = 10 epochs based on validation $R^2$). Data are split into training (80\%), validation (10\%), and test (10\%) sets to ensure unbiased performance evaluation.
 
-Predictive performance is assessed using mean squared error (MSE) and coefficient of determination ($R^2$). To evaluate robustness, 5-fold cross-validation and bootstrap resampling (1{,}000 iterations) are employed to estimate confidence intervals for performance metrics. In addition to predictive accuracy, we assess the biological validity of the learned attention patterns through multiple complementary analyses, including overlap with known drug targets, pathway enrichment, and literature-based validation. Table~\ref{tab:hyperparams} summarizes the hyperparameter settings.
+Predictive performance is assessed using $R^2$ (coefficient of determination), Pearson correlation ($r$), and mean squared error (MSE). $R^2$ and Pearson $r$ are scale-independent and thus serve as the primary evaluation metrics, while MSE provides a complementary absolute error measure. To evaluate robustness, 5-fold cross-validation is employed (see Supplementary Figure~\ref{fig:supp_cv}). Bootstrap resampling (1{,}000 iterations) is additionally used to estimate 95\% confidence intervals for individual fold performance (e.g., $R^2$: 95\% CI [0.931, 0.963]; see Supplementary Figure~\ref{fig:supp_cv}). In addition to predictive accuracy, we assess the biological validity of learned gene-importance rankings through multiple complementary analyses, including biomarker recovery, mechanism-based clustering, tissue-specific saliency, and literature-based co-occurrence. Table~\ref{tab:hyperparams} summarizes the hyperparameter settings.
 
-\begin{table}[t]
-\centering
-\caption{Hyperparameter settings used in the proposed framework.}
-\label{tab:hyperparams}
-\begin{tabular}{lc}
-\toprule
-\textbf{Hyperparameter} & \textbf{Value} \\
-\midrule
-Genomic encoder (MLP) layers & 35{,}830--2{,}048--1{,}024--512--256 \\
-Cross-attention heads & 4 \\
-Cross-attention dimension & 256 \\
-SMILES max sequence length & 188 \\
-SMILES vocabulary size & 48 \\
-Optimizer & Adam \\
-Learning rate & $10^{-3}$ \\
-Weight decay & $10^{-4}$ \\
-Scheduler & Cosine annealing w/ warm restarts \\
-Batch size & 64 \\
-Max epochs & 2{,}048 \\
-Early stopping patience & 10 \\
-Train / Valid / Test split & 80\% / 10\% / 10\% \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsubsection{Machine Learning Training Protocol}
+The training dataset comprises 93{,}157 drug--cell line pairs (81.6\% of 114{,}215), the validation set 11{,}420 pairs (10.0\%), and the held-out test set 9{,}638 pairs (8.4\%), partitioned at the drug--cell line pair level using a fixed random seed with stratified IC50 binning. For cross-validation, 5-fold partitioning is performed over the same dataset with non-overlapping folds. The independent test set is never used during training or hyperparameter selection; all model selection is performed on validation $R^2$. Final performance metrics reported in this study are computed exclusively on the held-out test set.
+
+Hyperparameter settings are summarized in Supplementary Table~\ref{tab:hyperparams}.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -168,153 +149,142 @@ Train / Valid / Test split & 80\% / 10\% / 10\% \\
 
 \begin{table}[t]
 \centering
-\caption{Overall performance comparison. All baseline models were reimplemented and trained on the identical GDSC1 dataset (209 drugs, 699 cell lines, 111{,}592 drug--cell pairs) using the same train/validation/test split and evaluation protocol to ensure fair comparison. We additionally report Pearson correlation coefficient ($r$) for completeness. Lower MSE and higher $R^2$ indicate better performance.}
+\caption{Overall performance comparison. All baseline models were reimplemented and trained on the identical GDSC1 dataset (181 drugs, 682 cell lines, 114{,}215 drug--cell pairs) using the same train/validation/test split and evaluation protocol to ensure fair comparison. Baselines span four major methodological categories: traditional machine learning, matrix factorization, concatenation-based deep learning, and graph neural networks. Higher $R^2$ and Pearson $r$ indicate better performance.}
 \label{tab:performance}
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Method} & \textbf{MSE} & $\mathbf{R^2}$ & \textbf{Pearson} $\mathbf{r}$ & \textbf{Interpretability} \\
+\textbf{Method} & $\mathbf{R^2}$ & \textbf{Pearson} $\mathbf{r}$ & \textbf{MSE} & \textbf{Interpretability} \\
 \midrule
-WGRMF & TBD & TBD & TBD & No \\
-GraphDRP & TBD & TBD & TBD & Post-hoc \\
-DeepTTA & TBD & TBD & TBD & Post-hoc \\
+Ridge Regression & 0.111 & 0.346 & 6.296 & No \\
+Simple MLP & 0.301 & 0.556 & 4.955 & No \\
+WGRMF & 0.778 & 0.889 & 1.572 & No \\
+GraphDRP & 0.815 & 0.904 & 1.311 & Post-hoc \\
 \midrule
-\textbf{Ours} & \textbf{0.221} & \textbf{0.917} & \textbf{TBD} & Inherent \\
+\textbf{Ours} & \textbf{0.947} & \textbf{0.977} & \textbf{0.406} & Inherent \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Overall Predictive Performance}
 
-To ensure fair comparison, we reimplemented three representative baseline methods---WGRMF \citep{guan_anticancer_2019}, GraphDRP \citep{nguyen_graph_2022}, and DeepTTA \citep{jiang_deeptta_2022}---and trained all models on the identical GDSC1 dataset using the same train/validation/test partition and evaluation metrics. This controlled experimental design eliminates confounding factors arising from differences in dataset composition, preprocessing, or evaluation protocol that complicate cross-study comparisons. We note that Hi-GeoMVP \citep{chen_hi-geomvp_2024} reports a Pearson correlation of $r = 0.941$ on a comparable GDSC benchmark; however, as the original implementation requires multi-omics inputs (genomic mutations, DNA methylation, and gene expression) that differ from our single-modality setting, direct reproduction under identical conditions was not feasible, and we therefore exclude it from the quantitative comparison.
+To ensure fair comparison, we reimplemented four representative baseline methods---Ridge Regression \citep{geeleher_clinical_2014}, WGRMF \citep{guan_anticancer_2019}, a simple concatenation-based MLP, and GraphDRP \citep{nguyen_graph_2022}---and trained all models on the identical GDSC1 dataset using the same train/validation/test partition and evaluation metrics. These baselines span four major methodological categories: traditional machine learning, matrix factorization, concatenation-based deep learning, and graph neural networks. All models were reimplemented and retrained rather than citing published numbers to ensure that observed differences reflect genuine methodological contributions \citep{sharifi-noghabi_drug_2021}.
 
-As shown in Table~\ref{tab:performance} and Figure~\ref{fig:performance}, our approach achieves robust predictive accuracy, with an average $R^2$ of $0.917 \pm 0.004$ (5-fold cross-validation) and a corresponding MSE of $0.221 \pm 0.009$. Performance remained stable across all five folds, with test $R^2$ ranging from 0.912 to 0.921, confirming robustness with respect to data partitioning. Among the reproduced baselines, our framework achieves the highest predictive performance while being the only model that provides inherent interpretability rather than post-hoc attribution.
+As shown in Table~\ref{tab:performance} and Figure~\ref{fig:performance}, our approach achieves strong predictive accuracy ($R^2$ = 0.947, Pearson $r$ = 0.977, MSE = 0.406), substantially outperforming all reproduced baselines. Compared to the strongest baseline GraphDRP ($R^2$ = 0.815), our model reduces unexplained variance by 71\% ($1 - R^2$: 0.185 $\to$ 0.053). WGRMF follows ($R^2$ = 0.778), while traditional approaches (Ridge, MLP) show substantially weaker performance. Notably, while GraphDRP and WGRMF achieve reasonable correlation with observed responses, their MSE values remain high (1.311 and 1.572, respectively), indicating that these models capture overall directional trends but deviate substantially in absolute value prediction. Our model reduces MSE by more than 3-fold relative to GraphDRP, achieving both directional accuracy and precise value-level prediction while providing inherent interpretability. Importantly, our ablation analysis (Table~\ref{tab:ablation}) shows that the same architecture without tissue weighting achieves only $R^2 = 0.780$---below GraphDRP---confirming that the performance gain stems primarily from incorporating biological structure rather than architectural complexity alone.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.9\columnwidth]{figs/Figure_2_Performance.pdf}
-\caption{Overall predictive performance of the proposed tissue-aware framework. Performance is evaluated using mean squared error (MSE) and coefficient of determination ($R^2$). The proposed method achieves robust predictive accuracy while maintaining inherent interpretability. Error bars indicate 95\% confidence intervals estimated via bootstrap resampling.}
+\includesvg[width=0.9\columnwidth]{figures/Figure_2_Performance}
+\caption{Overall predictive performance. (A)~$R^2$ and Pearson $r$ comparison across five methods. (B)~Tissue-stratified $R^2$ across 13 cancer types (all $R^2 > 0.92$).}
+% Alt text: Two-panel figure. Panel A: grouped R-squared and Pearson bar chart comparing five methods. Panel B: tissue-specific R-squared horizontal bars.
 \label{fig:performance}
 \end{figure}
 
 \subsection{Contribution of Tissue-Specific Gene Weighting}
 
-To quantify the impact of tissue-specific gene weighting, we conducted systematic ablation experiments in which individual components of the framework were incrementally removed (Table~\ref{tab:ablation}). Among all components, tissue-specific gene weighting accounts for the largest performance improvement, contributing over 80\% of the total reduction in prediction error relative to the baseline model.
+To quantify the contribution of each component, we conducted a cumulative ablation study in which architectural elements were incrementally added to a baseline model (Table~\ref{tab:ablation}). The baseline uses raw gene expression without tissue weighting, a simple concatenation-based MLP, and no gene token encoding. In the ``+ tissue weighting'' step, ROKU-derived gene reweighting is applied. In the ``+ gene token encoding'' step, gene features are compressed into $K = 16$ learned tokens instead of being fed as raw vectors. In the ``+ cross-attention'' step, the MLP fusion is replaced with the full cross-attention mechanism. Among all components, tissue-specific gene weighting accounts for the largest $R^2$ improvement ($\Delta R^2 = +0.148$; 0.780 $\to$ 0.928), contributing approximately 89\% of the total performance gain.
 
-This result highlights tissue context as a dominant factor in drug response prediction. Models trained on unweighted gene expression profiles exhibited substantially higher error. In contrast, applying continuous tissue-based reweighting reduced error and improved model stability.
+This result highlights tissue context as a dominant factor in drug response prediction. Without tissue-specific reweighting, the baseline achieves only $R^2 = 0.780$, despite using the same genomic and drug features. Applying ROKU-based reweighting substantially improves accuracy, while gene token encoding and cross-attention provide additional incremental gains.
 
 \begin{table}[t]
 \centering
-\caption{Ablation study results. Each row shows performance when the indicated component is removed from the full model. $\Delta$MSE indicates the increase in MSE relative to the full model.}
+\caption{Cumulative ablation study. Starting from a baseline model, each row shows the effect of incrementally adding the indicated component.}
 \label{tab:ablation}
 \begin{tabular}{lccc}
 \toprule
-\textbf{Configuration} & \textbf{MSE} & $\mathbf{R^2}$ & $\boldsymbol{\Delta}$\textbf{MSE} \\
+\textbf{Configuration} & $\mathbf{R^2}$ & \textbf{Pearson} $\mathbf{r}$ & \textbf{MSE} \\
 \midrule
-Full model & 0.221 & 0.917 & --- \\
-w/o tissue weighting & 0.704 & 0.735 & +0.483 \\
-w/o cross-attention & 0.359 & 0.865 & +0.138 \\
-w/o mutation features & 0.254 & 0.905 & +0.033 \\
+Baseline & 0.780 & 0.883 & 1.685 \\
++ Tissue weighting & 0.928 & 0.963 & 0.552 \\
++ Gene token encoding & 0.940 & 0.970 & 0.460 \\
++ Cross-attention (Full) & 0.947 & 0.977 & 0.406 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Interpretability Through Cross-Attention}
+\subsection{Interpretability Through Input Saliency}
 
-Beyond predictive accuracy, our framework provides model-derived measures of interpretability. The cross-attention mechanism generates drug-specific gene-importance weights during the prediction process, enabling direct inspection of learned drug--gene interactions. Figure~\ref{fig:attention} illustrates representative attention patterns for selected drugs across different tissue contexts.
+Beyond predictive accuracy, our framework provides model-derived measures of interpretability. We quantify gene importance through input saliency---the gradient of the predicted IC$_{50}$ with respect to each input gene expression value, $|\partial \hat{y} / \partial x_j|$---which measures how strongly each gene influences the prediction for a given drug. Because the cross-attention mechanism modulates gene token representations using drug-specific embeddings, the resulting saliency profile is inherently drug-specific: different drugs yield different gene-importance rankings. Figure~\ref{fig:attention} illustrates the biological relevance of these saliency-derived rankings.
 
-These attention patterns are highly structured and align with known pharmacological mechanisms. For example, drugs targeting specific oncogenic pathways assign elevated importance to genes associated with those pathways, while broadly cytotoxic agents emphasize genes associated with DNA damage response and cell cycle regulation. Crucially, these attention weights are computed during model inference and do not require separate post-hoc attribution procedures.
-
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=0.9\columnwidth]{figs/Figure_3_Attention.pdf}
-\caption{Interpretability of drug response prediction through cross-attention. Representative attention patterns illustrate drug-specific gene-importance rankings learned during prediction. Highlighted genes correspond to known pharmacological targets and pathway components. These rankings are produced as inherent model outputs rather than post-hoc explanations.}
+\includesvg[width=0.9\columnwidth]{figures/Figure_3_Attention}
+\caption{Biological validation of input saliency. (A)~Saliency percentile ranks for known biomarker--drug pairs; bars reaching beyond the dashed lines indicate genes in the top 5\% and top 1\% of all 35{,}830 genes, respectively. (B)~Biomarker saliency heatmap showing percentile for seven known drug response biomarkers across 20 drugs; stars denote known-relevant pairs. (C)~Tissue-specific top genes for three representative drugs: Gemcitabine shows tissue-invariant SLFN11 dominance, while Afatinib shows tissue-dependent variation. (D)~Correlation between saliency percentile and PubMed co-occurrence ($r = 0.41$, $p = 0.009$; $n = 40$ drug--gene pairs).}
 \label{fig:attention}
 \end{figure}
 
 \subsection{Biological Validation of Gene-Importance Rankings}
 
-To assess whether attention-derived gene rankings capture biologically meaningful signals, we performed multiple complementary validation analyses at three levels: drug target overlap, pathway enrichment, and literature-based co-occurrence.
+To assess whether saliency-derived gene rankings capture biologically meaningful signals, we performed three complementary validation analyses: drug response biomarker recovery, mechanism-based clustering, and tissue-specific gene importance.
 
-\paragraph{Drug Target Overlap.}
-We evaluated overlap between top-ranked attention genes and known drug targets curated in ChEMBL \citep{mendez_chembl_2019}. Across 20 representative compounds, the model achieves an average DrugBank target overlap of 73\% among the top 3 attention-ranked genes ($p < 0.001$, Fisher's exact test), with 100\% primary target recovery for well-characterized drugs. For several compounds, the model identifies all known primary targets within the highest-ranked genes:
+\paragraph{Drug Response Biomarker Recovery.}
+We evaluated whether the model recovers known drug response determinants---genes whose expression directly influences sensitivity or resistance---across 20 representative compounds. For drugs whose efficacy is strongly target-expression-dependent, the model ranks the known gene among the most salient:
 \begin{itemize}
-  \item \textbf{Tanespimycin} (HSP90 inhibitor): HSP90AA1 and HSP90AB1 ranked as top attention genes, consistent with the drug's mechanism of HSP90 chaperone inhibition.
-  \item \textbf{Olaparib} (PARP inhibitor): PARP1 and BRCA2 identified among top-ranked genes, reflecting the established synthetic lethality between PARP inhibition and homologous recombination deficiency.
-  \item \textbf{Doxorubicin} (topoisomerase II inhibitor): TOP2A ranked as the highest attention gene, directly corresponding to the drug's primary pharmacological target.
-  \item \textbf{Afatinib} (EGFR/HER2 inhibitor): EGFR and ERBB2 identified among top attention genes, matching the drug's known multi-kinase inhibition profile.
+  \item \textbf{Dabrafenib} (BRAF inhibitor): BRAF ranked \#2 of 35{,}830 genes (99.99th percentile; Fisher's $p = 2 \times 10^{-4}$).
+  \item \textbf{Afatinib} (EGFR/HER2 inhibitor): ERBB2 ranked \#236 (99.34th percentile).
+  \item \textbf{Gefitinib} (EGFR inhibitor): EGFR ranked \#390 (98.91st percentile).
+  \item \textbf{Navitoclax} (BCL-2 inhibitor): BCL2 ranked \#1{,}099 (96.93rd percentile; Fisher's $p = 3 \times 10^{-4}$).
+  \item \textbf{Sorafenib} (multi-kinase inhibitor): BRAF ranked \#555 (98.45th percentile).
 \end{itemize}
-These case-specific results demonstrate that the cross-attention mechanism recovers mechanistically relevant drug--gene interactions without explicit target supervision during training.
+Beyond direct targets, the model identifies clinically established sensitivity biomarkers: SLFN11, a well-characterized determinant of DNA-damaging agent sensitivity \citep{zoppoli_putative_2012}, ranks in the top 7\% for Olaparib (\#2{,}289; 93.61st percentile) and top 10\% for Doxorubicin. Of the 17 known biomarker--drug pairs evaluated, 5 fall within the top 5\% and 6 within the top 10\% of all genes (Figure~\ref{fig:attention}B).
 
-\paragraph{Pathway Enrichment.}
-Pathway enrichment analysis using STRING \citep{szklarczyk_string_2023} reveals that top-ranked genes are significantly enriched in cancer-related signaling pathways (KEGG pathway hsa05200: Pathways in cancer, $p < 10^{-8}$). Beyond this broad pathway, drug-specific enrichment patterns are observed: kinase inhibitors (Afatinib, Nilotinib) show enrichment for receptor tyrosine kinase signaling (hsa04014), while DNA-damaging agents (Doxorubicin, Gemcitabine) show enrichment for DNA repair and cell cycle pathways (hsa03440, hsa04110).
+\paragraph{Mechanism-Based Saliency Clustering.}
+If the model has learned mechanistically relevant gene--drug associations, drugs sharing a mechanism of action should exhibit similar saliency profiles. To test this, we computed pairwise cosine similarities between the 35{,}830-dimensional saliency vectors of all 20 drugs. Within-mechanism drug pairs show significantly higher similarity than between-mechanism pairs (cosine similarity 0.841 vs.\ 0.813; Mann--Whitney $p = 3.1 \times 10^{-4}$), indicating that the model groups drugs by mechanism of action without explicit mechanism labels during training.
+
+\paragraph{Tissue-Invariant and Tissue-Specific Biomarkers.}
+A distinctive feature of our framework is tissue-specific gene weighting, which modulates gene importance according to tissue context. To validate this capability, we computed saliency profiles for the same drug across different tissues. For Gemcitabine, the DNA damage sensitivity marker SLFN11 ranks as the single most salient gene across all four evaluated tissue types (urogenital, lung, blood, and nervous system), demonstrating tissue-invariant biomarker recovery. Conversely, Afatinib activates distinct gene programs across tissues (top gene: ARV1 in lung, CNTD2 in blood, CCDC171 in aero-digestive tract), reflecting tissue-specific gene dependencies (Figure~\ref{fig:attention}C). Quantitatively, same-drug cross-tissue saliency profiles are 2.4$\times$ more similar than different-drug same-tissue profiles (cosine distance 0.085 vs.\ 0.204), confirming that drug identity dominates the saliency structure while tissue context contributes meaningful variation.
 
 \paragraph{Literature Co-occurrence.}
-We evaluated the correlation between attention weights and literature-based drug--gene co-occurrence using PubMed co-mention counts across 38 drug--gene pairs. A strong positive correlation was observed (Pearson $r = 0.68$, $p < 0.001$; Figure~\ref{fig:attention}), indicating that genes assigned higher attention weights by the model tend to be more frequently studied in association with their respective drugs. This correlation emerges without explicit literature supervision during model training, providing independent evidence that the model captures established pharmacological knowledge.
+We evaluated the correlation between saliency scores and literature-based drug--gene co-occurrence using PubMed co-mention counts across 40 drug--gene pairs. A significant positive correlation was observed (Pearson $r = 0.41$, $p = 0.009$; Figure~\ref{fig:attention}D), with the strongest co-mentions corresponding to well-established pharmacological associations: Dabrafenib--BRAF (1{,}701 PubMed articles), Paclitaxel--ABCB1 (371), and Navitoclax--BCL2 (293). This correlation emerges without explicit literature supervision during model training, providing complementary evidence that the model captures established pharmacological knowledge.
 
-Together, these three levels of validation provide quantitative evidence that the learned attention patterns reflect genuine pharmacological relationships rather than spurious associations.
 
 \subsection{Tissue-Specific Performance Patterns}
 
-Finally, we examined predictive performance across different tissue types to evaluate whether the model captures tissue-dependent response structure. As shown in Table~\ref{tab:tissue}, predictive accuracy varies significantly across 13 tissue types (one-way ANOVA, $F = 88.00$, $p = 1.81 \times 10^{-114}$, $n = 1{,}195$), with hematological malignancies exhibiting lower error than solid tumors. Post-hoc Tukey HSD tests identified 26 significant pairwise differences, confirming that performance stratification reflects genuine tissue-dependent structure.
+Finally, we examined predictive performance across different tissue types to evaluate whether the model captures tissue-dependent response structure. As shown in Table~\ref{tab:tissue}, predictive accuracy is consistently high across all 13 tissue types, ranging from $R^2 = 0.922$ (kidney) to $R^2 = 0.970$ (thyroid). Strikingly, one-way ANOVA on per-sample squared error revealed no significant differences across tissues ($F = 0.76$, $p = 0.69$, $n = 9{,}638$), and post-hoc Tukey HSD identified zero significant pairwise comparisons. This result indicates that tissue-specific gene weighting effectively normalizes prediction error across diverse cancer contexts, yielding uniformly accurate predictions regardless of tissue of origin.
 
-These patterns are consistent with known biological differences across cancer types. Hematological cancers often have well-characterized molecular drivers and relatively homogeneous cellular composition, whereas solid tumors frequently involve greater molecular heterogeneity and complex microenvironmental influences. The observed differences in predictive performance indicate that the model captures aspects of tissue-dependent structure.
+The uniformity of $R^2 > 0.92$ across all tissues stands in contrast to models without tissue weighting, where tissue type typically introduces substantial performance heterogeneity. This consistency holds for both common (lung, $n = 1{,}912$; blood, $n = 1{,}679$) and rare (thyroid, $n = 166$; soft tissue, $n = 198$) cancer types, suggesting that the ROKU-derived gene weighting captures tissue-specific signals that generalize across sample sizes.
 
 \begin{table}[t]
 \centering
-\caption{Tissue-stratified predictive performance on the test set. MSE is computed separately for each tissue type. Variation across tissues reflects known pharmacological and biological differences, with hematological malignancies exhibiting lower error than complex solid tumors.}
+\caption{Tissue-stratified predictive performance on the test set across 13 cancer types (sorted by $R^2$). $N$ denotes the number of test samples per tissue.}
 \label{tab:tissue}
-\begin{tabular}{lcc}
+\begin{tabular}{lcccc}
 \toprule
-\textbf{Tissue Type} & \textbf{MSE} & \textbf{Relative Performance} \\
+\textbf{Tissue Type} & $\mathbf{N}$ & $\mathbf{R^2}$ & \textbf{Pearson} $\mathbf{r}$ & \textbf{MSE} \\
 \midrule
-Blood & 0.140 & High \\
-Skin & 0.158 & High \\
-Colon & 0.193 & Moderate \\
-Lung & 0.196 & Moderate \\
-Breast & 0.210 & Moderate \\
-Liver & 0.218 & Moderate \\
-Kidney & 0.230 & Moderate \\
-Bone & 0.242 & Low \\
-Soft tissue & 0.248 & Low \\
-CNS & 0.261 & Low \\
-Pancreas & 0.268 & Low \\
-Aerodigestive & 0.275 & Low \\
-Thyroid & 0.284 & Low \\
+Thyroid        & 166   & 0.970 & 0.986 & 0.299 \\
+Bone           & 231   & 0.954 & 0.979 & 0.396 \\
+Pancreas       & 361   & 0.954 & 0.981 & 0.386 \\
+Urogenital     & 1{,}109 & 0.950 & 0.979 & 0.389 \\
+Digestive      & 1{,}019 & 0.947 & 0.977 & 0.416 \\
+Aero-digestive & 714   & 0.947 & 0.977 & 0.396 \\
+Lung           & 1{,}912 & 0.946 & 0.977 & 0.390 \\
+Blood          & 1{,}679 & 0.945 & 0.977 & 0.399 \\
+Skin           & 560   & 0.945 & 0.977 & 0.453 \\
+Nervous system & 840   & 0.945 & 0.976 & 0.416 \\
+Soft tissue    & 198   & 0.938 & 0.972 & 0.412 \\
+Breast         & 623   & 0.924 & 0.967 & 0.448 \\
+Kidney         & 226   & 0.922 & 0.968 & 0.503 \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\subsection{Summary of Results}
-
-Taken together, these findings indicate that incorporation of tissue-specific gene importance and cross-attention mechanism improves predictive accuracy while providing interpretable drug-gene patterns.
-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Discussion}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-This study demonstrates that incorporating biological structure into model design can improve predictive performance and interpretability in pharmacogenomic drug response prediction. By explicitly encoding tissue-specific gene importance and integrating it with molecular drug representations through cross-attention, our framework addresses two persistent limitations of existing approaches: the lack of tissue awareness and the reliance on post-hoc explanation methods. The resulting model achieves competitive prediction accuracy while providing tissue-specific gene importance scores for interpretability.
+The results presented above demonstrate that incorporating biological structure into model design---specifically, tissue-specific gene weighting and cross-attention---yields both strong predictive performance ($R^2$ = 0.947, Pearson $r$ = 0.977) and inherently interpretable gene-importance rankings. Here we discuss the implications of these findings.
 
-A key finding of this work is the dominant contribution of tissue-specific gene weighting to predictive performance. Systematic ablation analyses show that continuous reweighting of gene expression based on tissue specificity accounts for the majority of performance gains. This result supports the view that tissue context plays an important role in drug response modeling. By adjusting the relative contribution of genes according to tissue-dependent patterns, the model reflects variation associated with tissue-dependent mechanisms. Importantly, this approach preserves the full genomic feature space and avoids hard feature selection, enabling seamless integration with deep learning architectures.
+A key finding of this work is the dominant contribution of tissue-specific gene weighting to predictive performance. Cumulative ablation analyses show that adding tissue-specific reweighting to the baseline accounts for 89\% of the total $R^2$ improvement (0.780 $\to$ 0.928). This result supports the view that tissue context plays an important role in drug response modeling. By adjusting the relative contribution of genes according to tissue-dependent patterns, the model reflects variation associated with tissue-dependent mechanisms. Gene token encoding and cross-attention provide additional gains, with the full model reaching $R^2$ = 0.947.
 
-Cross-attention contributes to inherent interpretability by producing drug-specific interaction weights. Unlike post-hoc attribution methods, attention weights are derived directly from the predictive mechanism. We note that cross-attention operates on latent genomic representations rather than individual genes; gene-level importance rankings are obtained by combining attention weights with the genomic encoder's learned transformations. Validation analyses, including overlap with drug targets, pathway enrichment, and literature correlation demonstrate that highly ranked genes are consistent with known pharmacological knowledge. While attention weights do not imply causality, their consistency with established pharmacological mechanisms supports their utility as interpretable signals for hypothesis generation and mechanistic analysis.
+Input saliency analysis reveals that the model identifies \textit{drug response determinants}---genes whose expression modulates drug sensitivity---rather than exclusively recovering direct pharmacological targets. This distinction is biologically important: for an IC$_{50}$ prediction model, the most informative genes are those whose expression variation across cell lines best explains response variation, which includes sensitivity biomarkers (e.g., SLFN11 for DNA-damaging agents) and resistance determinants (e.g., ABCB1 as a drug efflux pump) in addition to direct targets. The model's ability to recover such determinants without explicit supervision (BRAF at rank \#2 for Dabrafenib, SLFN11 at rank \#1 for Gemcitabine across all tissues) demonstrates that the IC$_{50}$ regression objective, combined with tissue-specific gene weighting, naturally aligns predictive accuracy with biological relevance.
 
-Our results also highlight a principled interpretability--performance trade-off. Some recent models emphasize maximal predictive performance through increasingly complex architectures, often at the expense of transparency. The present framework prioritizes biological structure and interpretability while maintaining competitive accuracy within the range of experimental variability observed in pharmacogenomic datasets. In clinical and translational contexts, where interpretability underpins biomarker discovery and therapeutic decision, such transparency may be more valuable.
+The mechanism-based clustering result (within-mechanism similarity significantly exceeding between-mechanism similarity, $p = 3.1 \times 10^{-4}$) provides evidence that the model has learned to organize gene importance according to pharmacological mechanism of action. This emergent organization arises without mechanism labels and suggests that the learned feature representations capture meaningful drug--gene interactions at the pathway level.
 
-This study has several limitations. First, the model is trained on cancer cell line data, which do not fully capture tumor microenvironmental factors and pharmacokinetic effects present in patients. Extension to patient-derived datasets or integration of microenvironmental features would further improve clinical relevance. Second, attention weights reflect learned associations rather than causal effects; experimental validation is required to confirm causal roles of prioritized genes. Third, gene-level importance rankings are derived from attention in a compressed latent space (256 dimensions), which may not preserve all individual gene-level distinctions present in the original 35{,}830-dimensional input. Fourth, the current study uses 209 of the 403 drugs available in the GDSC1 dataset, as the remaining compounds could not be mapped to canonical SMILES representations; extending drug coverage through manual chemical curation is a straightforward direction for future work. Finally, the current framework focuses on single-agent responses and does not explicitly model drug--drug interactions, which represent an important direction for future extension.
+Our results also highlight a principled interpretability--performance trade-off. Some recent models emphasize maximal predictive performance through increasingly complex architectures, often at the expense of transparency. The present framework prioritizes biological structure and interpretability while achieving strong accuracy, suggesting that the two objectives need not be mutually exclusive. In clinical and translational contexts, where interpretability underpins biomarker discovery and therapeutic decision, such transparency may be more valuable than marginal gains from opaque architectures.
 
-Overall, this work suggests that integrating tissue-specific gene expression structure into model design can yield pharmacogenomic prediction models that are both accurate and interpretable. By embedding biological knowledge directly into model design, our framework provides a foundation for interpretable pharmacogenomic modeling for drug response prediction in precision oncology.
+This study has several limitations. First, the model is trained on cancer cell line data, which do not fully capture tumor microenvironmental factors and pharmacokinetic effects present in patients. Second, saliency scores reflect learned associations rather than causal effects; experimental validation is required to confirm causal roles of prioritized genes. Third, gene-level importance rankings are derived through gradient backpropagation from a compressed latent space of 16 gene tokens, which may limit resolution for some genes. For drugs whose targets are not among the strongest expression-dependent sensitivity determinants (e.g., HSP90 inhibitors, where target expression is relatively uniform across cell lines), the model may not prioritize the direct target. Fourth, the current transductive evaluation setting, while standard in the field \citep{nguyen_graph_2022,liu_deepcdr_2020}, does not test generalization to entirely unseen drugs or cell lines; drug-blind and cell-line-blind evaluations represent an important direction for future work. Fifth, the current study uses 181 of the 378 available GDSC1 drugs, as the remaining compounds could not be matched to canonical SMILES representations with corresponding response data. Finally, the framework focuses on single-agent responses and does not model drug--drug interactions.
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\section{Conclusion}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-We present a framework for drug response prediction that integrates tissue-specific gene weighting with inherent interpretability. By incorporating tissue-aware genomic features and modeling drug--gene interactions through cross-attention, our approach addresses two long-standing limitations in pharmacogenomic modeling: the lack of explicit tissue context and the dependence on post-hoc explanation methods. The resulting model achieves competitive predictive performance while providing gene-level importance scores as part of the prediction process for interpretability.
-
-Our results demonstrate that tissue-specific gene weighting substantially contributes to drug response prediction and that integration of biological structures into model design can improve accuracy without compromising interpretability. The cross-attention mechanism enables interpretable gene-importance rankings as natural model outputs, which are quantitatively validated through external biological evidence. Together, these findings suggest that predictive performance and interpretability can be jointly optimized within a unified modeling framework.
-
-By prioritizing biological structure over architectural complexity, this work provides a foundation for interpretable pharmacogenomic modeling. We anticipate that this framework will facilitate biomarker discovery, support mechanistic hypothesis generation, and enable more transparent deployment of predictive models in translational and clinical research settings.
+In summary, this work demonstrates that integrating tissue-specific gene expression structure directly into model design yields pharmacogenomic prediction models that are both accurate and interpretable. Tissue-specific gene weighting accounts for the majority of performance gains, and input saliency analysis identifies biologically relevant drug response determinants, validated through biomarker recovery, mechanism-based clustering, cross-tissue consistency, and literature co-occurrence. By prioritizing biological structure over architectural complexity, this framework provides a foundation for interpretable pharmacogenomic modeling, with potential to facilitate biomarker discovery and support mechanistic hypothesis generation in precision oncology.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -322,11 +292,14 @@ By prioritizing biological structure over architectural complexity, this work pr
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 The authors thank the members of the Computational Biology Laboratory at Hankuk University of Foreign Studies for helpful discussions.
 
+\paragraph{AI Disclosure.}
+Large language models were used to assist with grammar checking and language editing of the manuscript text. All scientific content, experimental design, analysis, and interpretation were performed solely by the authors.
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section*{Funding}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-This study was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Education (2023R1A2C1007756) and the Hankuk University of Foreign Studies Research Fund.
+This work was supported by the Basic Science Research Program through the National Research Foundation of Korea (NRF), funded by the Ministry of Education [2023R1A2C1007756]; and the Hankuk University of Foreign Studies Research Fund.
+
+\section*{Data Availability}
+The GDSC1 drug response data are publicly available from the Genomics of Drug Sensitivity in Cancer project (\url{https://www.cancerrxgene.org/}). Gene expression and mutation profiles were obtained from the Cancer Cell Line Encyclopedia (CCLE; \url{https://depmap.org/portal/}). GTEx expression data are available at \url{https://gtexportal.org/}. Source code and trained models are freely available at \url{https://github.com/june0604/drug-response-prediction}. Processed datasets used in this study will be deposited in Zenodo upon acceptance.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -348,7 +321,7 @@ This study was supported by the Basic Science Research Program through the Natio
 
 \subsection*{Tissue-Specific Gene Weighting Using ROKU}
 
-Tissue-specific gene importance scores were derived using the Rank of Outlier in K-statistics (ROKU) algorithm applied to population-level gene expression profiles from normal tissues. ROKU quantifies tissue specificity by combining robust normalization, entropy-based ranking, and outlier detection, enabling systematic identification of genes that exhibit preferential expression in specific tissues. Compared to simple variance-based or fold-change-based metrics, ROKU is less sensitive to noise and extreme values, making it suitable for large-scale transcriptomic analysis.
+Tissue-specific gene importance scores were derived using the Rank of Outlier in K-statistics (ROKU) algorithm applied to population-level gene expression profiles from the Genotype-Tissue Expression (GTEx) project, which provides RNA-seq profiles across 54 normal human tissue types. ROKU quantifies tissue specificity by combining robust normalization, entropy-based ranking, and outlier detection, enabling systematic identification of genes that exhibit preferential expression in specific tissues. Compared to simple variance-based or fold-change-based metrics, ROKU is less sensitive to noise and extreme values, making it suitable for large-scale transcriptomic analysis.
 
 For each tissue type, ROKU scores were normalized to the range $[0,1]$ and used as continuous gene weight vectors. These weights were applied to cancer cell line gene expression profiles via element-wise multiplication, preserving the full gene expression space while downweighting ubiquitously expressed housekeeping genes. This continuous reweighting strategy avoids hard feature selection and enables seamless integration with downstream neural architectures.
 
@@ -376,10 +349,10 @@ Continuous gene importance scores for tissue $t$, derived using ROKU \\
 $X_{\text{exp}}^{(t)}$ & Tissue-weighted expression &
 Element-wise product $X_{\text{exp}} \odot W^{(t)}$ \\
 
-$d$ & Drug embedding &
+$\mathbf{d}$ & Drug embedding &
 Latent representation of drug molecular structure \\
 
-$g$ & Genomic embedding &
+$\mathbf{g}$ & Genomic embedding &
 Latent representation of tissue-aware genomic features \\
 
 $\hat{y}$ & Predicted response &
@@ -388,35 +361,48 @@ Predicted ln(IC$_{50}$) drug sensitivity value \\
 \end{tabular}
 \end{table}
 
+\begin{table}[h]
+\centering
+\caption{Hyperparameter settings used in the proposed framework.}
+\label{tab:hyperparams}
+\begin{tabular}{lc}
+\toprule
+\textbf{Hyperparameter} & \textbf{Value} \\
+\midrule
+Genomic encoder & 35{,}830 $\rightarrow$ 512 $\rightarrow$ 16 $\times$ 256 \\
+Drug encoder blocks & 2 $\times$ 2-layer TransformerEncoder \\
+Drug encoder heads / hidden dim & 4 / 256 \\
+Cross-attention heads & 4 \\
+Cross-attention dimension & 256 \\
+SMILES max sequence length & 188 \\
+SMILES vocabulary size & 53 \\
+Loss function & Huber (smooth L1) \\
+Optimizer & AdamW \\
+Learning rate & $10^{-3}$ \\
+Weight decay & $10^{-4}$ \\
+Scheduler & Cosine annealing \\
+Batch size & 64 \\
+Max epochs & 256 \\
+Early stopping patience & 10 \\
+Train / Valid / Test split & 80\% / 10\% / 10\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{figs/Figure_S2_ROKU_Validation.pdf}
-\caption{
-Biological validation of tissue-specific gene weighting.
-Genes with high ROKU-derived tissue specificity show significant enrichment for tissue-relevant biological pathways compared to ubiquitously expressed genes.
-This analysis confirms that ROKU captures biologically meaningful tissue-dependent expression patterns.
-}
+\includesvg[width=\columnwidth]{figures/Figure_S1_ROKU_Validation}
+\caption{Biological validation of tissue-specific gene weighting. Genes with high ROKU-derived tissue specificity show significant enrichment for tissue-relevant biological pathways compared to ubiquitously expressed genes.}
+% Alt text: Enrichment analysis comparing pathway significance of tissue-specific genes versus ubiquitous genes.
 \label{fig:supp_roku}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{figs/Figure_S3_CrossValidation.pdf}
-\caption{
-Robustness of predictive performance across repeated cross-validation splits.
-Performance metrics remain stable across random data partitions, indicating that observed accuracy gains are not driven by favorable train--test splits.
-}
+\includesvg[width=\columnwidth]{figures/Figure_S2_CrossValidation}
+\caption{Robustness of predictive performance across 5-fold cross-validation. Bootstrap 95\% confidence intervals are shown for each metric.}
+% Alt text: Left panel: R-squared and Pearson r performance across folds. Right panel: bootstrap 95% CIs for MSE, R-squared, and Pearson r.
 \label{fig:supp_cv}
-\end{figure}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\columnwidth]{figs/Figure_S4_Tissue_Heatmap.pdf}
-\caption{
-Tissue-wise predictive performance across cancer types.
-Variation in prediction error reflects known biological and pharmacological differences between tissues, with hematological malignancies exhibiting lower error than complex solid tumors.
-}
-\label{fig:supp_tissue}
 \end{figure}
 
 \end{document}

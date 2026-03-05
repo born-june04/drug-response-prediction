@@ -458,10 +458,10 @@ def main():
     
     parser = argparse.ArgumentParser(description='Validate attention weights')
     parser.add_argument('--model_path', type=str, 
-                       default='weights/classic-capybara-7/classic-capybara-7.pt',
+                       default='weights/best_model/best_model.pt',
                        help='Path to model checkpoint')
     parser.add_argument('--data_path', type=str,
-                       default='input_data.csv',
+                       default='data/input_data.csv',
                        help='Path to input data CSV')
     parser.add_argument('--output_path', type=str,
                        default='paper/results/attention_validation_table.csv',

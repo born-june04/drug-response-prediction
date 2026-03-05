@@ -20,7 +20,6 @@ class MCA(nn.Module):
         self._reset_parameters()
 
     def _reset_parameters(self):
-        torch.manual_seed(0)
         nn.init.xavier_uniform_(self.q.weight)
         nn.init.xavier_uniform_(self.k.weight)
         nn.init.xavier_uniform_(self.v.weight)

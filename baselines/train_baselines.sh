@@ -29,9 +29,19 @@ echo "=============================================="
 echo ""
 
 # -----------------------------------------------
-# 1. WGRMF (CPU, ~10-30 min)
+# 1. Ridge Regression (CPU, ~5 min)
 # -----------------------------------------------
-echo "[1/4] Training WGRMF..."
+echo "[1/5] Training Ridge Regression..."
+echo "----------------------------------------------"
+python "$BASEDIR/train_ridge.py" \
+    --alpha 1.0 \
+    --fp_bits 1024
+echo ""
+
+# -----------------------------------------------
+# 2. WGRMF (CPU, ~10-30 min)
+# -----------------------------------------------
+echo "[2/5] Training WGRMF..."
 echo "----------------------------------------------"
 python "$BASEDIR/train_wgrmf.py" \
     --n_factors 50 \
@@ -44,14 +54,27 @@ python "$BASEDIR/train_wgrmf.py" \
 echo ""
 
 # -----------------------------------------------
-# 2. GraphDRP (GPU recommended, ~30-60 min)
+# 3. Simple MLP (GPU, ~30 min)
 # -----------------------------------------------
-echo "[2/4] Training GraphDRP..."
+echo "[3/5] Training Simple MLP..."
+echo "----------------------------------------------"
+python "$BASEDIR/train_mlp.py" \
+    --epochs 2048 \
+    --batch_size 256 \
+    --lr 1e-3 \
+    --hidden_dim 512 \
+    --device cuda
+echo ""
+
+# -----------------------------------------------
+# 4. GraphDRP (GPU, ~1-2 hr)
+# -----------------------------------------------
+echo "[4/5] Training GraphDRP..."
 echo "----------------------------------------------"
 python "$BASEDIR/train_graphdrp.py" \
-    --epochs 100 \
+    --epochs 2048 \
     --batch_size 128 \
-    --lr 1e-4 \
+    --lr 1e-3 \
     --hidden_dim 256 \
     --gcn_layers 3 \
     --gcn_dim 128 \
@@ -59,14 +82,14 @@ python "$BASEDIR/train_graphdrp.py" \
 echo ""
 
 # -----------------------------------------------
-# 3. DeepTTA (GPU recommended, ~30-60 min)
+# 5. DeepTTA (GPU, ~1-2 hr)
 # -----------------------------------------------
-echo "[3/4] Training DeepTTA..."
+echo "[5/5] Training DeepTTA..."
 echo "----------------------------------------------"
 python "$BASEDIR/train_deeptta.py" \
-    --epochs 100 \
+    --epochs 2048 \
     --batch_size 256 \
-    --lr 1e-4 \
+    --lr 1e-3 \
     --d_model 128 \
     --nhead 4 \
     --num_layers 4 \
@@ -75,9 +98,9 @@ python "$BASEDIR/train_deeptta.py" \
 echo ""
 
 # -----------------------------------------------
-# 4. Summary
+# Summary
 # -----------------------------------------------
-echo "[4/4] Generating comparison summary..."
+echo "Generating comparison summary..."
 echo "----------------------------------------------"
 python "$BASEDIR/evaluate_all.py"
 echo ""
