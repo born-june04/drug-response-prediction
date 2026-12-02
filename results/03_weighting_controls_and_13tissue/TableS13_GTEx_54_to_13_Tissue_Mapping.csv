@@ -1,0 +1,14 @@
+﻿GDSC_Cancer_Category,Primary_GTEx_Mapped_Site,Associated_GTEx_Sites,Tissue_Type_Description
+aero_digestive_tract,Esophagus - Mucosa,Esophagus - Gastroesophageal Junction; Esophagus - Mucosa; Esophagus - Muscularis; Minor Salivary Gland,"Upper aerodigestive tract, oral cavity, pharynx, larynx, esophagus"
+blood,Whole Blood,Whole Blood; Cells - EBV-transformed lymphocytes; Spleen,"Hematopoietic and lymphoid malignancies (leukemias, lymphomas)"
+bone,Muscle - Skeletal,Muscle - Skeletal,Bone and musculoskeletal sarcomas
+breast,Breast - Mammary Tissue,Breast - Mammary Tissue,Breast carcinomas
+digestive_system,Colon - Sigmoid,Colon - Sigmoid; Colon - Transverse; Stomach; Small Intestine - Terminal Ileum; Liver,"Gastrointestinal tract (colorectal, gastric, hepatic)"
+kidney,Kidney - Cortex,Kidney - Cortex; Kidney - Medulla,Renal cell carcinomas
+lung,Lung,Lung,Non-small cell and small cell lung carcinomas
+nervous_system,Brain - Cortex,Brain - Amygdala; Anterior cingulate cortex; Caudate; Cerebellar Hemisphere; Cerebellum; Cortex; Frontal Cortex; Hippocampus; Hypothalamus; Nucleus accumbens; Putamen; Spinal cord; Substantia nigra; Nerve - Tibial,"Central and peripheral nervous system tumors (gliomas, neuroblastomas)"
+pancreas,Pancreas,Pancreas,Pancreatic ductal adenocarcinomas and neuroendocrine tumors
+skin,Skin - Sun Exposed (Lower leg),Skin - Sun Exposed (Lower leg); Skin - Not Sun Exposed (Suprapubic),Cutaneous melanoma and non-melanoma skin cancers
+soft_tissue,Cells - Cultured fibroblasts,Cells - Cultured fibroblasts; Adipose - Subcutaneous; Adipose - Visceral (Omentum),"Soft tissue sarcomas, fibrosarcomas, liposarcomas"
+thyroid,Thyroid,Thyroid,"Thyroid carcinomas (papillary, follicular, anaplastic)"
+urogenital_system,Prostate,Bladder; Cervix - Ectocervix; Cervix - Endocervix; Fallopian Tube; Ovary; Prostate; Testis; Uterus; Vagina,"Urogenital and gynecological cancers (prostate, bladder, ovarian, endometrial)"

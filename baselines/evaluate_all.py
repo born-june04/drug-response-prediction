@@ -19,7 +19,6 @@ def main():
         'WGRMF': 'wgrmf_results.npz',
         'Simple MLP': 'mlp_results.npz',
         'GraphDRP': 'graphdrp_results.npz',
-        'DeepTTA': 'deeptta_results.npz',
     }
     
     print("=" * 80)

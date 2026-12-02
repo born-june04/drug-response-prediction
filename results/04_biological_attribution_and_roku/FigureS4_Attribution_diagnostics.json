@@ -1,0 +1,33 @@
+{
+  "checkpoint_sha256": "9d376eb0952a204d30a32f47bab27798d2e0fc6186d608e0809fd7df6f018818",
+  "test_diagnostic_rows": 5308,
+  "attribution_drugs": 209,
+  "reference_cells": [
+    "HCC2218",
+    "CAKI-1",
+    "NCI-H1694",
+    "HuP-T4",
+    "SK-MEL-28",
+    "B-CPAP"
+  ],
+  "attribution_contexts": 1254,
+  "top100_jaccard_mean": 0.9997104973655261,
+  "top100_jaccard_median": 1.0,
+  "top_mask_mean": 0.007281374049623997,
+  "random_mask_mean": 0.0010314740680241318,
+  "mask_delta": 0.006249899981599866,
+  "mask_delta_ci": [
+    0.005660323614501165,
+    0.006846740686823355
+  ],
+  "target_drugs": 124,
+  "target_pairs": 223,
+  "target_mean_percentile": 0.4583119997659198,
+  "target_null_mean": 0.459254622896868,
+  "target_permutation_p": 0.7098580283943211,
+  "target_top5_count": 10,
+  "mechanism_drugs": 180,
+  "mechanism_groups": 22,
+  "within_minus_between_cosine": 0.004454778370269308,
+  "mechanism_permutation_p": 0.23955208958208357
+}

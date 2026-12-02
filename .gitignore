@@ -1,36 +1,78 @@
 # ===== Python =====
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
 *.egg-info/
+.pytest_cache/
 
-# ===== Data files (large, download separately) =====
-data/
+# ===== Secrets & Environment =====
+.env
+.env.*
+*.pem
+*.key
+
+# ===== Large Datasets (download separately; see README.md) =====
+/data/
+pancacer.csv
+roku_hdm_scaled.csv
+ccle_mut_beforeROKU.csv
+ccle_exp_beforeROKU.csv
+drug_fp.csv
+input_data.csv
+model_input_data.csv
+smiles/pancancer*.csv
+smiles/export.csv
+smiles/GDSC_drug_smiles.csv
+smiles/classification_input_expanded.csv
+smiles/my.csv
+smiles/pubchem.csv
+smiles/target_name.csv
 *.pkl
 *.npy
 *.npz
+*.h5
+*.hdf5
+*.gmt
 
-# ===== Model weights =====
+# ===== Model Weights & Checkpoints =====
 weights/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
 
-# ===== Training outputs =====
+# ===== Experiment Runs, Logs & Archives =====
+outputs/
 logs/
 wandb/
-outputs/
+runs_*/
+heldout_experiments_*/
+causal_weighting_download_bundle/
+paper_results_packaged/
+supplementary_data_packaged/
+old/
+revision/
+scratch/
+*.zip
+*.tar.gz
+*.log
 
-# ===== Baselines results =====
+# ===== Baselines Results =====
 baselines/results/
 
-# ===== IDE / OS =====
-.env
+# ===== Manuscripts, Proofs & Local Tooling =====
+paper/
+*Proof*.pdf
+.agents/
+AGENTS.md
+graphify-out/
+
+# ===== IDE / OS / Jupyter =====
 .vscode/
 .idea/
-*.DS_Store
+.DS_Store
 Thumbs.db
-
-# ===== Jupyter =====
 *.ipynb
 .ipynb_checkpoints/
-
-# ===== Paper (not part of codebase) =====
-paper/visualization/

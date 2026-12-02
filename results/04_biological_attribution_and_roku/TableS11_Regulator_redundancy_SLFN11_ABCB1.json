@@ -1,0 +1,197 @@
+{
+  "source_sha256": "276e1838017f499e83f5d6ccadfc89d0c46bdd552d3476e7dab17a5f95118d38",
+  "manifest_sha256": "1ace4aefc8709bc8d26aed49789431aa06e97359577d0c87da40a04b38bb6111",
+  "gene_order_sha256": "424f0faf831a965776fdb10a0172d7761c9fc7326d912632609c799891539314",
+  "plan_sha256": "72acb50f705925c4f94722874d114bbd3859c25126fdde332d8960de5cd6d378",
+  "script_sha256": "429ce66e4e572c7b31e8755acf05db21349afb9a292fc2426410400ea3407e1a",
+  "output_sha256": "dbaef349cbe789dfd4680d13b40b429e0be33f30658492aca3c942a6fd9c966a",
+  "training_cells": 276,
+  "genes": 17915,
+  "rows": 250810,
+  "response_values_used": false,
+  "constant_tissues_excluded_pairwise_from_pooled": true,
+  "summary": [
+    {
+      "anchor": "SLFN11",
+      "context": "breast",
+      "defined_nonself_genes": 17744,
+      "absolute_correlation_quantiles": {
+        "min": 5.905441620346577e-19,
+        "median": 0.11557259070487072,
+        "q90": 0.2808305280737229,
+        "q95": 0.3299617648240678,
+        "q99": 0.42628505805037686,
+        "max": 0.6899094915361276
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "breast",
+      "defined_nonself_genes": 17744,
+      "absolute_correlation_quantiles": {
+        "min": 2.362176648138631e-18,
+        "median": 0.1222386966565921,
+        "q90": 0.28244260329670073,
+        "q95": 0.33081317483575945,
+        "q99": 0.4177366771671347,
+        "max": 0.5911680995040218
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "kidney",
+      "defined_nonself_genes": 17270,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.15559201032438186,
+        "q90": 0.3764705882352941,
+        "q95": 0.4446347807587636,
+        "q99": 0.5679064113419181,
+        "max": 0.8260911464030416
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "kidney",
+      "defined_nonself_genes": 17270,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.19319568965132405,
+        "q90": 0.43235294117647055,
+        "q95": 0.5,
+        "q99": 0.6205882352941177,
+        "max": 0.8256072875316276
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "lung",
+      "defined_nonself_genes": 17857,
+      "absolute_correlation_quantiles": {
+        "min": 1.1928220793387759e-06,
+        "median": 0.09105222901260517,
+        "q90": 0.20987769872805848,
+        "q95": 0.24330986236320357,
+        "q99": 0.3037858847651876,
+        "max": 0.43657548457449685
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "lung",
+      "defined_nonself_genes": 17857,
+      "absolute_correlation_quantiles": {
+        "min": 1.3061447348531253e-17,
+        "median": 0.07273876935289936,
+        "q90": 0.17270978707236115,
+        "q95": 0.20377999248880332,
+        "q99": 0.2697741265899349,
+        "max": 0.41633866189111624
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "pancreas",
+      "defined_nonself_genes": 17491,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.12866137903377292,
+        "q90": 0.3109219079529334,
+        "q95": 0.36764304689863214,
+        "q99": 0.4744046167351671,
+        "max": 0.7202299749741632
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "pancreas",
+      "defined_nonself_genes": 17491,
+      "absolute_correlation_quantiles": {
+        "min": 1.486905836551549e-17,
+        "median": 0.14614423281465058,
+        "q90": 0.342881025470073,
+        "q95": 0.4018094191359928,
+        "q99": 0.5078805277346484,
+        "max": 0.7573686366992793
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "skin",
+      "defined_nonself_genes": 17584,
+      "absolute_correlation_quantiles": {
+        "min": 1.50030138462859e-18,
+        "median": 0.15295199635631343,
+        "q90": 0.35109979606315767,
+        "q95": 0.4050921210503169,
+        "q99": 0.5006439647925507,
+        "max": 0.6974027563276242
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "skin",
+      "defined_nonself_genes": 17584,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.1490951546996544,
+        "q90": 0.3460526172271347,
+        "q95": 0.4032484806932138,
+        "q99": 0.5057925346747789,
+        "max": 0.7605525254920558
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "thyroid",
+      "defined_nonself_genes": 17352,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.20979020979020982,
+        "q90": 0.4895104895104896,
+        "q95": 0.5664335664335666,
+        "q99": 0.6923076923076924,
+        "max": 0.9370629370629374
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "thyroid",
+      "defined_nonself_genes": 17352,
+      "absolute_correlation_quantiles": {
+        "min": 0.0,
+        "median": 0.23817899923503774,
+        "q90": 0.5078816895453011,
+        "q95": 0.5811030658961677,
+        "q99": 0.6970238359966546,
+        "max": 0.8931712471313915
+      }
+    },
+    {
+      "anchor": "SLFN11",
+      "context": "pooled_within_tissue",
+      "defined_nonself_genes": 17892,
+      "absolute_correlation_quantiles": {
+        "min": 2.710686959114363e-07,
+        "median": 0.06928077048731643,
+        "q90": 0.1539891979126886,
+        "q95": 0.18080853882966813,
+        "q99": 0.22698547135102085,
+        "max": 0.5305700301808461
+      }
+    },
+    {
+      "anchor": "ABCB1",
+      "context": "pooled_within_tissue",
+      "defined_nonself_genes": 17892,
+      "absolute_correlation_quantiles": {
+        "min": 1.0537303708138827e-05,
+        "median": 0.05949452214598673,
+        "q90": 0.14722224850619667,
+        "q95": 0.1777301417106881,
+        "q99": 0.23391760666338354,
+        "max": 0.4812265031857877
+      }
+    }
+  ]
+}

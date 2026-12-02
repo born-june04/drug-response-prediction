@@ -27,6 +27,11 @@ def parse_array_string(s):
         return np.array([float(x) for x in parts])
 
 
+def _resolve_data(filename):
+    in_data = os.path.join(PROJECT_ROOT, 'data', filename)
+    return in_data if os.path.exists(in_data) else os.path.join(PROJECT_ROOT, filename)
+
+
 def load_data(csv_path=None):
     """
     Load and parse input_data.csv.
@@ -37,7 +42,7 @@ def load_data(csv_path=None):
       - ic50_min, ic50_max: for scaling
     """
     if csv_path is None:
-        csv_path = os.path.join(PROJECT_ROOT, 'input_data.csv')
+        csv_path = _resolve_data('input_data.csv')
     
     df = pd.read_csv(csv_path)
     
@@ -71,12 +76,9 @@ def load_data(csv_path=None):
 def build_gene_expression_matrix(df):
     """
     Build gene expression matrix from the full dataset.
-    Since EXP is stored as compressed string with '...', we need to 
-    re-load from the source files.
-    
     Returns: dict {cell_name: np.array}
     """
-    roku_path = os.path.join(PROJECT_ROOT, 'roku_hdm_scaled.csv')
+    roku_path = _resolve_data('roku_hdm_scaled.csv')
     if os.path.exists(roku_path):
         gex = pd.read_csv(roku_path)
         exp_dic = {}
@@ -92,7 +94,7 @@ def build_gene_expression_matrix(df):
 
 def build_mutation_matrix(df):
     """Build mutation feature matrix from source file."""
-    mut_path = os.path.join(PROJECT_ROOT, 'ccle_mut_beforeROKU.csv')
+    mut_path = _resolve_data('ccle_mut_beforeROKU.csv')
     if os.path.exists(mut_path):
         mut = pd.read_csv(mut_path)
         mut_dic = {}

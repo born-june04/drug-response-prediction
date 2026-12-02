@@ -1,7 +1,16 @@
 torch>=1.12
+torchmetrics
 numpy
 pandas
 scipy
 scikit-learn
+statsmodels
+matplotlib
+seaborn
+tqdm
+openpyxl
 rdkit
 pubchempy
+biopython
+python-dotenv
+setproctitle

@@ -1,0 +1,200 @@
+{
+  "cell_held_out": {
+    "baseline": {
+      "best_epoch": 17,
+      "val_metrics": {
+        "n": 5258,
+        "R2": 0.7590054482696533,
+        "MSE": 1.7867719701913203,
+        "Pearson_r": 0.8716692910399411
+      },
+      "test_metrics": {
+        "n": 5301,
+        "R2": 0.7590149133479421,
+        "MSE": 1.8172389660039663,
+        "Pearson_r": 0.8717141998682302
+      },
+      "predictions_file": "baseline_test_predictions.csv"
+    },
+    "tissue_weighting": {
+      "best_epoch": 10,
+      "val_metrics": {
+        "n": 5258,
+        "R2": 0.7602296501700919,
+        "MSE": 1.7776955424220897,
+        "Pearson_r": 0.8732731597396416
+      },
+      "test_metrics": {
+        "n": 5301,
+        "R2": 0.7580226578444522,
+        "MSE": 1.8247214429913376,
+        "Pearson_r": 0.8722446943777972
+      },
+      "predictions_file": "tissue_weighting_test_predictions.csv"
+    },
+    "gene_tokens": {
+      "best_epoch": 5,
+      "val_metrics": {
+        "n": 5258,
+        "R2": 0.7615372699746009,
+        "MSE": 1.7680006410328748,
+        "Pearson_r": 0.8735308361707621
+      },
+      "test_metrics": {
+        "n": 5301,
+        "R2": 0.7656454271274713,
+        "MSE": 1.7672390752547773,
+        "Pearson_r": 0.8756376538593023
+      },
+      "predictions_file": "gene_tokens_test_predictions.csv"
+    },
+    "cross_attention": {
+      "best_epoch": 5,
+      "val_metrics": {
+        "n": 5258,
+        "R2": 0.7583724380169742,
+        "MSE": 1.7914652089729022,
+        "Pearson_r": 0.8728927508047979
+      },
+      "test_metrics": {
+        "n": 5301,
+        "R2": 0.7618102654735219,
+        "MSE": 1.796159558656075,
+        "Pearson_r": 0.8744863529681294
+      },
+      "predictions_file": "cross_attention_test_predictions.csv"
+    }
+  },
+  "drug_held_out": {
+    "baseline": {
+      "best_epoch": 2,
+      "val_metrics": {
+        "n": 5479,
+        "R2": 0.11782716810849059,
+        "MSE": 6.7495135924409,
+        "Pearson_r": 0.3967178349044715
+      },
+      "test_metrics": {
+        "n": 4826,
+        "R2": 0.094760631793124,
+        "MSE": 8.488864867244693,
+        "Pearson_r": 0.3348573590506597
+      },
+      "predictions_file": "baseline_test_predictions.csv"
+    },
+    "tissue_weighting": {
+      "best_epoch": 2,
+      "val_metrics": {
+        "n": 5479,
+        "R2": 0.11484005795271135,
+        "MSE": 6.772368003583126,
+        "Pearson_r": 0.38622927427545006
+      },
+      "test_metrics": {
+        "n": 4826,
+        "R2": 0.10904054420441056,
+        "MSE": 8.354955261638809,
+        "Pearson_r": 0.3557629696128778
+      },
+      "predictions_file": "tissue_weighting_test_predictions.csv"
+    },
+    "gene_tokens": {
+      "best_epoch": 11,
+      "val_metrics": {
+        "n": 5479,
+        "R2": 0.1353803815439566,
+        "MSE": 6.615213772280191,
+        "Pearson_r": 0.40103794687718697
+      },
+      "test_metrics": {
+        "n": 4826,
+        "R2": 0.14425321463851526,
+        "MSE": 8.024749117906861,
+        "Pearson_r": 0.4040297416513993
+      },
+      "predictions_file": "gene_tokens_test_predictions.csv"
+    },
+    "cross_attention": {
+      "best_epoch": 1,
+      "val_metrics": {
+        "n": 5479,
+        "R2": 0.08036114906887615,
+        "MSE": 7.036166497201434,
+        "Pearson_r": 0.3605161802473396
+      },
+      "test_metrics": {
+        "n": 4826,
+        "R2": 0.08857923780087118,
+        "MSE": 8.54683077121921,
+        "Pearson_r": 0.35283961263714436
+      },
+      "predictions_file": "cross_attention_test_predictions.csv"
+    }
+  },
+  "dual_held_out": {
+    "baseline": {
+      "best_epoch": 9,
+      "val_metrics": {
+        "n": 544,
+        "R2": 0.16706783318532925,
+        "MSE": 6.003177501985119,
+        "Pearson_r": 0.4279847768477461
+      },
+      "test_metrics": {
+        "n": 486,
+        "R2": 0.002183481473025717,
+        "MSE": 9.447752795736827,
+        "Pearson_r": 0.23413739430607777
+      },
+      "predictions_file": "baseline_test_predictions.csv"
+    },
+    "tissue_weighting": {
+      "best_epoch": 2,
+      "val_metrics": {
+        "n": 544,
+        "R2": 0.1406151048494101,
+        "MSE": 6.193829790297629,
+        "Pearson_r": 0.4314332738187691
+      },
+      "test_metrics": {
+        "n": 486,
+        "R2": 0.019348656850662338,
+        "MSE": 9.285225586924144,
+        "Pearson_r": 0.24756908092709032
+      },
+      "predictions_file": "tissue_weighting_test_predictions.csv"
+    },
+    "gene_tokens": {
+      "best_epoch": 6,
+      "val_metrics": {
+        "n": 544,
+        "R2": 0.13768282576516389,
+        "MSE": 6.214963554281564,
+        "Pearson_r": 0.41617794304088873
+      },
+      "test_metrics": {
+        "n": 486,
+        "R2": -0.04732976938522393,
+        "MSE": 9.916565393580589,
+        "Pearson_r": 0.2211355238726652
+      },
+      "predictions_file": "gene_tokens_test_predictions.csv"
+    },
+    "cross_attention": {
+      "best_epoch": 9,
+      "val_metrics": {
+        "n": 544,
+        "R2": 0.1666940233535089,
+        "MSE": 6.005871655076825,
+        "Pearson_r": 0.42468148909093806
+      },
+      "test_metrics": {
+        "n": 486,
+        "R2": 0.003818474870214361,
+        "MSE": 9.432271980223668,
+        "Pearson_r": 0.19920083919438192
+      },
+      "predictions_file": "cross_attention_test_predictions.csv"
+    }
+  }
+}

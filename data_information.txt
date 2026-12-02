@@ -1,0 +1,19 @@
+"""
+This is the Information about the dataframe to be used for the drug response prediction
+"""
+
+1. pancancer.csv
+    - columns : "Drug name","Cell line name","Tissue name","Sub-type tissue name","IC50 value"
+    - source : Genomics of Drug Sensitivity (GDSC)
+2. roku_hdm_scaled.csv
+    - columns : "Tissue name","Cell line name","", genes
+    - source : CCLE -> ROKU scaled
+3. ccle_mut_beforeROKU.csv
+    - columns : "Tissue name","Cell line name","", genes
+    - source : Cancer Cell Line Encyclopedia (CCLE)
+4. drug_fp.csv
+    - columns : drugs
+    - source : GDSC drug -> PubChem -> Tanimoto similarity distance
+5. all_data.csv
+    - columns : "Drug","Cell","Tissue","SubTissue","SSP","EXP","MUT","IC50"
+    - source : all concatenated, model input data
